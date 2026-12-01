@@ -42,4 +42,6 @@ jobs:
         run: dotnet test Rombadil.slnx --no-build --no-restore --verbosity normal
       - name: Lint
         working-directory: AlvorKit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: dotnet run --project scripts/AlvorKit.Script.Lint -- --repo-root ../Rombadil
