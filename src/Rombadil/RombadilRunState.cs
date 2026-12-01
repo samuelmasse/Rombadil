@@ -88,7 +88,7 @@ public class RombadilRunState(
             texture.Size,
             (1f, 1f, 1f, 1f),
             SpriteBatchRotation.None,
-            SpriteBatchFlip.Vertical);
+            SpriteBatchFlip.None);
     }
 
     private long TimeStep(out double effectiveSpeed)
