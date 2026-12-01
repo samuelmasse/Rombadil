@@ -1,4 +1,4 @@
-RootLoop.RunGlfw<RootRombadilLoadState>([], injector =>
+RootLoop.Run<RootRombadilLoadState>(new GlfwOpenGLHost(), [], injector =>
 {
     byte[] rom;
     try
