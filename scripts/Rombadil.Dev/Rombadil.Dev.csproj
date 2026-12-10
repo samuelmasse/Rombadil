@@ -2,11 +2,11 @@
 
     <PropertyGroup>
         <WorkspaceStartup>true</WorkspaceStartup>
-        <ApplicationIcon>../../res/Icon.ico</ApplicationIcon>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\src\Rombadil\Rombadil.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Bridge\AlvorKit.Engine.Bridge.csproj" />
     </ItemGroup>
 
 </Project>

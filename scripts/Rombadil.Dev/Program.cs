@@ -1,4 +1,4 @@
-RootLoop.Run<RootRombadilLoadState>(new GlfwOpenGLHost(), [], injector =>
+RootLoop.Run<RootRombadilLoadState>(new GlfwOpenGLHost(), [new BridgeSetup()], injector =>
 {
     string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     string romFile = Path.Combine(documentsPath, "Roms", "NES", "Legend of Zelda, The (USA) (Rev 1).nes");

@@ -8,6 +8,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
+        <RombadilRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RombadilRepositoryRoot>
+        <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(RombadilRepositoryRoot)..\AlvorKit\'))</AlvorKitRoot>
         <BaseOutputPath>..\..\bin\$(MSBuildProjectName)</BaseOutputPath>
         <BaseIntermediateOutputPath>..\..\obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>

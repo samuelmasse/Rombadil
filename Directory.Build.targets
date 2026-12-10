@@ -1,0 +1,5 @@
+<Project>
+
+    <Import Project="$(AlvorKitRoot)build\AlvorKit.Icon.targets" Condition="'$(AlvorKitRoot)' != ''" />
+
+</Project>

@@ -2,17 +2,8 @@
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <ApplicationIcon>../../res/Icon.ico</ApplicationIcon>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>
-
-    <ItemGroup>
-        <EmbeddedResource Include="../../res/Icon.png" Visible="false" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <PackageReference Include="BigGustave" Version="1.0.6" />
-    </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
@@ -22,7 +13,6 @@
 
     <ItemGroup>
         <Using Include="AlvorKit" />
-        <Using Include="BigGustave" />
         <Using Include="System.Security.Cryptography" />
     </ItemGroup>
 

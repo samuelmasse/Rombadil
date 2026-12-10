@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Rombadil.Dev",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build Rombadil.Dev",
+      "program": "${workspaceFolder}/bin/Rombadil.Dev/Debug/Rombadil.Dev.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Rombadil",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build Rombadil",
+      "program": "${workspaceFolder}/bin/Rombadil/Release/Rombadil.dll",
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    }
+  ]
+}
