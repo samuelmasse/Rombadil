@@ -17,7 +17,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: samuelmasse/AlvorKit
-          ssh-key: ${{ secrets.ALVORKIT_DEPLOY_KEY }}
           path: AlvorKit
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
