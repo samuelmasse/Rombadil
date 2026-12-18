@@ -3,6 +3,7 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AssemblyName>rombadil6502</AssemblyName>
+        <AlvorUseIcon>false</AlvorUseIcon>
     </PropertyGroup>
 
     <ItemGroup>

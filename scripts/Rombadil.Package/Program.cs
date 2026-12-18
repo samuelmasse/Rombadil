@@ -1,0 +1,1 @@
+return GamePackager.Package(args);

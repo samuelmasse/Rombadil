@@ -16,8 +16,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Using Include="AlvorKit" Condition="'$(MSBuildProjectName)' != 'Rombadil.Script.Package'" />
-        <Using Include="Rombadil" Condition="'$(MSBuildProjectName)' != 'Rombadil.Script.Package'" />
+        <Using Include="AlvorKit" />
+        <Using Include="Rombadil" Condition="'$(MSBuildProjectName)' != 'Rombadil.Package' and '$(MSBuildProjectName)' != 'Rombadil.PackageAndRun'" />
         <Using Include="System.Collections.Concurrent" />
         <Using Include="System.Diagnostics" />
         <Using Include="System.Diagnostics.CodeAnalysis" />

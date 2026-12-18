@@ -10,17 +10,7 @@ RootLoop.Run<RootRombadilLoadState>(
     ],
     injector =>
     {
-        byte[] rom;
-        try
-        {
-            rom = File.ReadAllBytes(args[0]);
-        }
-        catch
-        {
-            rom = new byte[0xFFFF];
-            rom[4] = 1;
-        }
-
+        byte[]? rom = args.Length > 0 && File.Exists(args[0]) ? File.ReadAllBytes(args[0]) : null;
         injector.Add(new RombadilStartupRom(rom));
         injector.Add(new RombadilWindowOptions(!hasWindowConfig));
     });

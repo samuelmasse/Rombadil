@@ -56,7 +56,7 @@ rootCommand.SetAction(parseResult =>
     }
 
     string dir = Path.GetDirectoryName(input.FullName)!;
-    string file = $"{Path.GetFileNameWithoutExtension(input.FullName)}.bin";
+    string file = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(input.FullName)}.bin");
 
     if (output?.DirectoryName != null)
     {

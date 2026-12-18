@@ -1,3 +1,3 @@
 namespace Rombadil;
 
-public record RombadilStartupRom(byte[] Bytes);
+public record RombadilStartupRom(byte[]? Bytes);

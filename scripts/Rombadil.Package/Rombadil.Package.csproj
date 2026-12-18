@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AlvorUseIcon>false</AlvorUseIcon>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Packaging\AlvorKit.Packaging.csproj" />
+    </ItemGroup>
+
+</Project>

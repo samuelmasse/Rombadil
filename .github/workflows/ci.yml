@@ -39,6 +39,9 @@ jobs:
       - name: Test
         working-directory: Rombadil
         run: dotnet test Rombadil.slnx --no-build --no-restore --verbosity normal
+      - name: Package
+        working-directory: Rombadil
+        run: dotnet run --project scripts/Rombadil.Package -- --current --verify
       - name: Lint
         working-directory: AlvorKit
         env:

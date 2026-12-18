@@ -3,6 +3,7 @@
     <PropertyGroup>
         <OutputType>Exe</OutputType>
         <AssemblyName>rombadilasm</AssemblyName>
+        <AlvorUseIcon>false</AlvorUseIcon>
     </PropertyGroup>
 
     <ItemGroup>
