@@ -131,4 +131,38 @@ public class NesMmc5Pulse
         int vol = constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
         return dutyTable[duty][dutyStep] != 0 ? vol : 0;
     }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(length);
+        writer.Write(enabled);
+        writer.Write(halted);
+        writer.Write(duty);
+        writer.Write(dutyStep);
+        writer.Write(timerPeriod);
+        writer.Write(timerCounter);
+        writer.Write(constantVolume);
+        writer.Write(volumeOrEnvelope);
+        writer.Write(envelopeLoop);
+        writer.Write(envelopeStart);
+        writer.Write(envelopeDivider);
+        writer.Write(envelopeDecayLevel);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        length = reader.ReadInt32();
+        enabled = reader.ReadBoolean();
+        halted = reader.ReadBoolean();
+        duty = reader.ReadInt32();
+        dutyStep = reader.ReadInt32();
+        timerPeriod = reader.ReadInt32();
+        timerCounter = reader.ReadInt32();
+        constantVolume = reader.ReadBoolean();
+        volumeOrEnvelope = reader.ReadInt32();
+        envelopeLoop = reader.ReadBoolean();
+        envelopeStart = reader.ReadBoolean();
+        envelopeDivider = reader.ReadInt32();
+        envelopeDecayLevel = reader.ReadInt32();
+    }
 }

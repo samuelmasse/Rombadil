@@ -43,7 +43,7 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         attributeHighLatch = false;
     }
 
-    public void RunPipeline(int cycle, bool prerenderLine, byte ctrl)
+    public void RunPipeline(int cycle, bool prerenderLine, byte ctrl, long ppuCycle)
     {
         bool inActiveFetch = cycle >= 1 && cycle <= 256;
         bool inPrefetch = cycle >= 321 && cycle <= 336;
@@ -54,10 +54,10 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
 
             switch ((cycle - 1) & 7)
             {
-                case 0: FetchNametableByte(); break;
-                case 2: FetchAttributeByte(); break;
-                case 4: FetchPatternLow(ctrl); break;
-                case 6: FetchPatternHigh(ctrl); break;
+                case 0: FetchNametableByte(ppuCycle); break;
+                case 2: FetchAttributeByte(ppuCycle); break;
+                case 4: FetchPatternLow(ctrl, ppuCycle); break;
+                case 6: FetchPatternHigh(ctrl, ppuCycle); break;
                 case 7: ReloadShifters(); IncrementCoarseX(); break;
             }
         }
@@ -100,7 +100,7 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         writeToggle = !writeToggle;
     }
 
-    public void WriteAddr(byte value)
+    public void WriteAddr(byte value, long ppuCycle)
     {
         if (!writeToggle)
             t = (ushort)((t & 0x00FF) | ((value & 0x3F) << 8));
@@ -108,15 +108,18 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         {
             t = (ushort)((t & 0xFF00) | value);
             v = t;
+            mapper.NotifyPpuAddress((ushort)(v & 0x3FFF), ppuCycle);
         }
+
         writeToggle = !writeToggle;
     }
 
     public void ClearWriteToggle() => writeToggle = false;
 
-    public byte ReadData(byte ctrl)
+    public byte ReadData(byte ctrl, long ppuCycle)
     {
         byte result;
+
         if (v < 0x3F00)
         {
             result = readBuffer;
@@ -127,7 +130,9 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
             result = memory.Read(v);
             readBuffer = memory.Read((ushort)(v - 0x1000));
         }
-        v += (ctrl & CtrlVramIncrement) != 0 ? (ushort)32 : (ushort)1;
+
+        v = (ushort)((v + ((ctrl & CtrlVramIncrement) != 0 ? 32 : 1)) & 0x3FFF);
+        mapper.NotifyPpuAddress(v, ppuCycle);
         return result;
     }
 
@@ -138,40 +143,47 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         return memory.Read(v);
     }
 
-    public void WriteData(byte ctrl, byte value)
+    public void WriteData(byte ctrl, byte value, long ppuCycle)
     {
         memory.Write(v, value);
-        v += (ctrl & CtrlVramIncrement) != 0 ? (ushort)32 : (ushort)1;
+        v = (ushort)((v + ((ctrl & CtrlVramIncrement) != 0 ? 32 : 1)) & 0x3FFF);
+        mapper.NotifyPpuAddress(v, ppuCycle);
     }
 
-    private void FetchNametableByte()
+    private void FetchNametableByte(long ppuCycle)
     {
         lastNtAddr = (ushort)(0x2000 | (v & 0x0FFF));
+        mapper.NotifyPpuAddress(lastNtAddr, ppuCycle);
         nametableLatch = memory.Read(lastNtAddr);
     }
 
-    private void FetchAttributeByte()
+    private void FetchAttributeByte(long ppuCycle)
     {
         ushort addr = (ushort)(
             0x23C0
             | (v & 0x0C00)
             | ((v >> 4) & 0x38)
             | ((v >> 2) & 0x07));
+        mapper.NotifyPpuAddress(addr, ppuCycle);
         attributeLatch = mapper.ReadBgAttribute(lastNtAddr, memory.Read(addr));
     }
 
-    private void FetchPatternLow(byte ctrl)
+    private void FetchPatternLow(byte ctrl, long ppuCycle)
     {
         int patternTable = (ctrl & CtrlBgPatternTable) != 0 ? 0x1000 : 0;
         int fineY = (v >> 12) & 7;
-        bgPatternLowLatch = mapper.ReadChrBg((ushort)(patternTable + nametableLatch * 16 + fineY), lastNtAddr);
+        ushort addr = (ushort)(patternTable + nametableLatch * 16 + fineY);
+        mapper.NotifyPpuAddress(addr, ppuCycle);
+        bgPatternLowLatch = mapper.ReadChrBg(addr, lastNtAddr);
     }
 
-    private void FetchPatternHigh(byte ctrl)
+    private void FetchPatternHigh(byte ctrl, long ppuCycle)
     {
         int patternTable = (ctrl & CtrlBgPatternTable) != 0 ? 0x1000 : 0;
         int fineY = (v >> 12) & 7;
-        bgPatternHighLatch = mapper.ReadChrBg((ushort)(patternTable + nametableLatch * 16 + fineY + 8), lastNtAddr);
+        ushort addr = (ushort)(patternTable + nametableLatch * 16 + fineY + 8);
+        mapper.NotifyPpuAddress(addr, ppuCycle);
+        bgPatternHighLatch = mapper.ReadChrBg(addr, lastNtAddr);
     }
 
     private void ShiftRegisters()
@@ -227,4 +239,44 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
 
     private void CopyHorizontalFromT() => v = (ushort)((v & 0xFBE0) | (t & 0x041F));
     private void CopyVerticalFromT() => v = (ushort)((v & 0x841F) | (t & 0x7BE0));
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(v);
+        writer.Write(t);
+        writer.Write(fineX);
+        writer.Write(writeToggle);
+        writer.Write(readBuffer);
+        writer.Write(nametableLatch);
+        writer.Write(attributeLatch);
+        writer.Write(lastNtAddr);
+        writer.Write(bgPatternLowLatch);
+        writer.Write(bgPatternHighLatch);
+        writer.Write(bgPatternLowShift);
+        writer.Write(bgPatternHighShift);
+        writer.Write(attributeLowShift);
+        writer.Write(attributeHighShift);
+        writer.Write(attributeLowLatch);
+        writer.Write(attributeHighLatch);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        v = reader.ReadUInt16();
+        t = reader.ReadUInt16();
+        fineX = reader.ReadByte();
+        writeToggle = reader.ReadBoolean();
+        readBuffer = reader.ReadByte();
+        nametableLatch = reader.ReadByte();
+        attributeLatch = reader.ReadByte();
+        lastNtAddr = reader.ReadUInt16();
+        bgPatternLowLatch = reader.ReadByte();
+        bgPatternHighLatch = reader.ReadByte();
+        bgPatternLowShift = reader.ReadUInt16();
+        bgPatternHighShift = reader.ReadUInt16();
+        attributeLowShift = reader.ReadByte();
+        attributeHighShift = reader.ReadByte();
+        attributeLowLatch = reader.ReadBoolean();
+        attributeHighLatch = reader.ReadBoolean();
+    }
 }

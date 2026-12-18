@@ -1,16 +1,17 @@
 var userPaths = new GameUserPaths("Rombadil");
 var hasWindowConfig = File.Exists(userPaths.WindowConfigPath);
+string? initialRomPath = args.Length > 0 ? args[0] : null;
 
 RootLoop.Run<RootRombadilLoadState>(
     new GlfwOpenGLHost(),
     [
-        new EngineShortcutsSetup(),
+        new UiSetup(),
+        RombadilControls.CreateEngineShortcutsSetup(),
+        RombadilControls.CreatePerfOverlaySetup(),
         new WindowConfigSetup(userPaths.WindowConfigPath),
         new InputConfigSetup(userPaths.ControlsConfigPath),
     ],
     injector =>
     {
-        byte[]? rom = args.Length > 0 && File.Exists(args[0]) ? File.ReadAllBytes(args[0]) : null;
-        injector.Add(new RombadilStartupRom(rom));
-        injector.Add(new RombadilWindowOptions(!hasWindowConfig));
+        injector.Add(new RombadilAppOptions(userPaths, true, initialRomPath, !hasWindowConfig));
     });

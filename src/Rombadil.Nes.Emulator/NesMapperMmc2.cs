@@ -117,4 +117,26 @@ public class NesMapperMmc2 : NesMapper
         else if (addr >= 0x1FE8 && addr <= 0x1FEF)
             latch1Fe = true;
     }
+
+    protected override void SaveMapperState(BinaryWriter writer)
+    {
+        writer.Write(prgBank);
+        writer.Write(chrBank0Fd);
+        writer.Write(chrBank0Fe);
+        writer.Write(chrBank1Fd);
+        writer.Write(chrBank1Fe);
+        writer.Write(latch0Fe);
+        writer.Write(latch1Fe);
+    }
+
+    protected override void LoadMapperState(BinaryReader reader)
+    {
+        prgBank = reader.ReadByte();
+        chrBank0Fd = reader.ReadByte();
+        chrBank0Fe = reader.ReadByte();
+        chrBank1Fd = reader.ReadByte();
+        chrBank1Fe = reader.ReadByte();
+        latch0Fe = reader.ReadBoolean();
+        latch1Fe = reader.ReadBoolean();
+    }
 }

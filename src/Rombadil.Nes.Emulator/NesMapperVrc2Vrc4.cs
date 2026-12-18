@@ -263,4 +263,40 @@ public class NesMapperVrc2Vrc4 : NesMapper
         int bit3 = (addr >> 3) & 0x01;
         return bit3 | (bit2 << 1);
     }
+
+    protected override void SaveMapperState(BinaryWriter writer)
+    {
+        writer.Write(prgBank0);
+        writer.Write(prgBank1);
+
+        for (int i = 0; i < chrBank.Length; i++)
+            writer.Write(chrBank[i]);
+
+        writer.Write(prgSwapMode);
+        writer.Write(ramEnable);
+        writer.Write(irqLatch);
+        writer.Write(irqCounter);
+        writer.Write(irqPrescaler);
+        writer.Write(irqEnable);
+        writer.Write(irqEnableAfterAck);
+        writer.Write(irqCycleMode);
+    }
+
+    protected override void LoadMapperState(BinaryReader reader)
+    {
+        prgBank0 = reader.ReadByte();
+        prgBank1 = reader.ReadByte();
+
+        for (int i = 0; i < chrBank.Length; i++)
+            chrBank[i] = reader.ReadUInt16();
+
+        prgSwapMode = reader.ReadBoolean();
+        ramEnable = reader.ReadBoolean();
+        irqLatch = reader.ReadInt32();
+        irqCounter = reader.ReadInt32();
+        irqPrescaler = reader.ReadInt32();
+        irqEnable = reader.ReadBoolean();
+        irqEnableAfterAck = reader.ReadBoolean();
+        irqCycleMode = reader.ReadBoolean();
+    }
 }

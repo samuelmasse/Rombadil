@@ -16,6 +16,7 @@ public class NesPpuSprite(NesMapper mapper)
     private readonly byte[] spriteShiftHi = new byte[MaxSpritesPerLine];
     private readonly byte[] spriteAttr = new byte[MaxSpritesPerLine];
     private readonly byte[] spriteX = new byte[MaxSpritesPerLine];
+    private readonly ushort[] spritePatternAddr = new ushort[MaxSpritesPerLine];
 
     private int spriteCountForNextLine;
     private bool spriteZeroOnNextLine;
@@ -23,6 +24,8 @@ public class NesPpuSprite(NesMapper mapper)
     private bool spriteZeroOnLine;
 
     public bool SpriteZeroOnLine => spriteZeroOnLine;
+
+    public ushort GetPatternAddress(int slot) => spritePatternAddr[slot];
 
     public byte ReadOam(byte addr) => oam[addr];
     public void WriteOam(int addr, byte value) => oam[addr] = value;
@@ -38,7 +41,8 @@ public class NesPpuSprite(NesMapper mapper)
         Array.Clear(spriteShiftLo);
         Array.Clear(spriteShiftHi);
         Array.Clear(spriteAttr);
-        Array.Clear(spriteX);
+        spriteX.AsSpan().Clear();
+        spritePatternAddr.AsSpan().Clear();
     }
 
     public void ClearSecondaryOam()
@@ -83,6 +87,9 @@ public class NesPpuSprite(NesMapper mapper)
     public void LoadShifters(int targetLine, byte ctrl)
     {
         int spriteHeight = (ctrl & CtrlSprite8x16) != 0 ? 16 : 8;
+        ushort emptyPatternAddr = spriteHeight == 16
+            ? (ushort)0x1FE0
+            : (ushort)(((ctrl & CtrlSpritePatternTable) != 0 ? 0x1000 : 0x0000) + 0x0FF0);
 
         for (int slot = 0; slot < MaxSpritesPerLine; slot++)
         {
@@ -92,6 +99,7 @@ public class NesPpuSprite(NesMapper mapper)
                 spriteShiftHi[slot] = 0;
                 spriteAttr[slot] = 0;
                 spriteX[slot] = 0xFF;
+                spritePatternAddr[slot] = emptyPatternAddr;
                 continue;
             }
 
@@ -100,10 +108,12 @@ public class NesPpuSprite(NesMapper mapper)
             byte attr = secondaryOam[slot * 4 + 2];
             byte xPos = secondaryOam[slot * 4 + 3];
             int row = targetLine - (spriteY + 1);
+
             if ((attr & SpriteAttrFlipVertical) != 0)
                 row = spriteHeight - 1 - row;
 
             ushort patternAddr = ComputePatternAddress(tileIndex, row, spriteHeight, ctrl);
+            spritePatternAddr[slot] = patternAddr;
             bool is8x16 = spriteHeight == 16;
             byte patternLow = mapper.ReadChrSprite(patternAddr, is8x16);
             byte patternHigh = mapper.ReadChrSprite((ushort)(patternAddr + 8), is8x16);
@@ -179,5 +189,41 @@ public class NesPpuSprite(NesMapper mapper)
         value = (byte)(((value & 0xCC) >> 2) | ((value & 0x33) << 2));
         value = (byte)(((value & 0xAA) >> 1) | ((value & 0x55) << 1));
         return value;
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(oam);
+        writer.Write(secondaryOam);
+        writer.Write(spriteShiftLo);
+        writer.Write(spriteShiftHi);
+        writer.Write(spriteAttr);
+        writer.Write(spriteX);
+
+        for (int i = 0; i < spritePatternAddr.Length; i++)
+            writer.Write(spritePatternAddr[i]);
+
+        writer.Write(spriteCountForNextLine);
+        writer.Write(spriteZeroOnNextLine);
+        writer.Write(spriteCount);
+        writer.Write(spriteZeroOnLine);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        reader.ReadExactly(oam);
+        reader.ReadExactly(secondaryOam);
+        reader.ReadExactly(spriteShiftLo);
+        reader.ReadExactly(spriteShiftHi);
+        reader.ReadExactly(spriteAttr);
+        reader.ReadExactly(spriteX);
+
+        for (int i = 0; i < spritePatternAddr.Length; i++)
+            spritePatternAddr[i] = reader.ReadUInt16();
+
+        spriteCountForNextLine = reader.ReadInt32();
+        spriteZeroOnNextLine = reader.ReadBoolean();
+        spriteCount = reader.ReadInt32();
+        spriteZeroOnLine = reader.ReadBoolean();
     }
 }

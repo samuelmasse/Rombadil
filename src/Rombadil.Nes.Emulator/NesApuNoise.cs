@@ -1,7 +1,20 @@
 namespace Rombadil;
 
-public class NesApuNoise
+public class NesApuNoise(NesRegion region)
 {
+    private static readonly int[] ntscPeriodTable =
+    [
+        4, 8, 16, 32, 64, 96, 128, 160,
+        202, 254, 380, 508, 762, 1016, 2034, 4068
+    ];
+
+    private static readonly int[] palPeriodTable =
+    [
+        4, 8, 14, 30, 60, 88, 118, 148,
+        188, 236, 354, 472, 708, 944, 1890, 3778
+    ];
+
+    private readonly int[] periodTable = region == NesRegion.Pal ? palPeriodTable : ntscPeriodTable;
     private int length;
     private bool enabled;
     private bool halted;
@@ -18,13 +31,9 @@ public class NesApuNoise
     private int envelopeDivider;
     private int envelopeDecayLevel;
 
-    private static readonly int[] periodTable =
-    [
-        4, 8, 16, 32, 64, 96, 128, 160,
-        202, 254, 380, 508, 762, 1016, 2034, 4068
-    ];
-
     public int Length => length;
+
+    public NesApuNoise() : this(NesRegion.Ntsc) { }
 
     public float Sample()
     {
@@ -112,5 +121,39 @@ public class NesApuNoise
             shiftRegister |= (ushort)(feedback << 14);
         }
         else timerCounter--;
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(length);
+        writer.Write(enabled);
+        writer.Write(halted);
+        writer.Write(shiftRegister);
+        writer.Write(mode);
+        writer.Write(timerPeriod);
+        writer.Write(timerCounter);
+        writer.Write(constantVolume);
+        writer.Write(volumeOrEnvelope);
+        writer.Write(envelopeLoop);
+        writer.Write(envelopeStart);
+        writer.Write(envelopeDivider);
+        writer.Write(envelopeDecayLevel);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        length = reader.ReadInt32();
+        enabled = reader.ReadBoolean();
+        halted = reader.ReadBoolean();
+        shiftRegister = reader.ReadUInt16();
+        mode = reader.ReadBoolean();
+        timerPeriod = reader.ReadInt32();
+        timerCounter = reader.ReadInt32();
+        constantVolume = reader.ReadBoolean();
+        volumeOrEnvelope = reader.ReadInt32();
+        envelopeLoop = reader.ReadBoolean();
+        envelopeStart = reader.ReadBoolean();
+        envelopeDivider = reader.ReadInt32();
+        envelopeDecayLevel = reader.ReadInt32();
     }
 }

@@ -12,4 +12,9 @@ sibling game repository exists.
 
 ## Local Overrides
 
-None.
+- **Emulator Test Suite (`GAME-TEST-DEFAULT-001` override):** Rombadil is a
+  cycle-accurate NES emulator rather than a content-driven game. Comprehensive
+  unit tests are expected in `tests/Rombadil.Nes.Emulator.Test`,
+  `tests/Rombadil.Cpu.Emulator.Test`, `tests/Rombadil.Assembler.Test`, and
+  `tests/Rombadil.Test` for CPU/PPU/APU/bus accuracy, mappers, ROM validation,
+  save states, settings, and input/ROM loading.

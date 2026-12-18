@@ -1,14 +1,29 @@
+var devUserPaths = GameUserPaths.FromRoot(Path.Combine(Path.GetTempPath(), "Rombadil.Dev"));
+string? initialRomPath = null;
+
+if (args.Length > 0)
+{
+    if (!string.Equals(args[0], "--home", StringComparison.OrdinalIgnoreCase))
+        initialRomPath = args[0];
+}
+else
+{
+    string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    string defaultRom = Path.Combine(documentsPath, "Roms", "NES", "Legend of Zelda, The (USA) (Rev 1).nes");
+
+    if (File.Exists(defaultRom))
+        initialRomPath = defaultRom;
+}
+
 RootLoop.Run<RootRombadilLoadState>(
     new GlfwOpenGLHost(),
-    [new EngineShortcutsSetup(), new BridgeSetup()],
+    [
+        new UiSetup(),
+        RombadilControls.CreateEngineShortcutsSetup(),
+        RombadilControls.CreatePerfOverlaySetup(),
+        new BridgeSetup("Rombadil"),
+    ],
     injector =>
     {
-        string documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        string romFile = Path.Combine(documentsPath, "Roms", "NES", "Legend of Zelda, The (USA) (Rev 1).nes");
-
-        if (args.Length > 0)
-            romFile = args[0];
-
-        injector.Add(new RombadilStartupRom(File.ReadAllBytes(romFile)));
-        injector.Add(new RombadilWindowOptions(true));
+        injector.Add(new RombadilAppOptions(devUserPaths, false, initialRomPath, true));
     });

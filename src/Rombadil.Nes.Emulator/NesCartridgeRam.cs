@@ -1,6 +1,6 @@
 namespace Rombadil;
 
-internal sealed class NesCartridgeRam(
+internal class NesCartridgeRam(
     int volatileLength,
     int nonVolatileLength,
     NesBatteryRam battery,
@@ -27,9 +27,25 @@ internal sealed class NesCartridgeRam(
             return;
 
         index %= Length;
+
         if (index < nonVolatileLength)
             battery.Write(batteryOffset + index, value);
-        else
-            volatileData[index - nonVolatileLength] = value;
+        else volatileData[index - nonVolatileLength] = value;
+    }
+
+    public void SaveVolatileState(BinaryWriter writer)
+    {
+        writer.Write(volatileData.Length);
+        writer.Write(volatileData);
+    }
+
+    public void LoadVolatileState(BinaryReader reader)
+    {
+        int len = reader.ReadInt32();
+
+        if (len != volatileData.Length)
+            throw new InvalidDataException($"Cartridge RAM size mismatch ({len} vs {volatileData.Length}).");
+
+        reader.ReadExactly(volatileData);
     }
 }

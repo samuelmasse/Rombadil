@@ -1,8 +1,8 @@
 namespace Rombadil;
 
-public sealed class RombadilSaveFile(RombadilRom rom, string root)
+public class RombadilSaveFile(RombadilRom rom, string root)
 {
-    private readonly string path = Path.Combine(root, $"{Convert.ToHexString(SHA256.HashData(rom.Bytes)).ToLowerInvariant()}.sav");
+    private readonly string path = Path.Combine(root, $"{rom.Sha256Hex}.sav");
 
     public static string DefaultRoot() => new GameUserPaths("Rombadil").SavesDirectory;
 
@@ -12,6 +12,7 @@ public sealed class RombadilSaveFile(RombadilRom rom, string root)
             return null;
 
         byte[] data = File.ReadAllBytes(path);
+
         if (data.Length != expectedLength)
             throw new InvalidDataException($"Battery save has {data.Length} bytes; expected {expectedLength}.");
 

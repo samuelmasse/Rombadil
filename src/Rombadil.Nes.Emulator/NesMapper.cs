@@ -45,12 +45,35 @@ public class NesMapper
     public virtual void StepAudio() { }
     public virtual float SampleAudio() => 0;
     public virtual void StepCpuCycle() { }
-    public virtual void ClockIrq() { }
+    public virtual void NotifyPpuAddress(ushort addr, long ppuCycle) { }
     public virtual void NotifyScanline(int scanline) { }
 
     public void LoadBatterySave(ReadOnlySpan<byte> source) => batteryRam.Load(source);
     public void CopyBatterySave(Span<byte> destination) => batteryRam.CopyTo(destination);
     public void MarkBatterySaveClean() => batteryRam.MarkClean();
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(irqPending);
+        writer.Write((byte)mirroring);
+        batteryRam.SaveState(writer);
+        prgRam.SaveVolatileState(writer);
+        chrRam.SaveVolatileState(writer);
+        SaveMapperState(writer);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        irqPending = reader.ReadBoolean();
+        mirroring = (NesMirroring)reader.ReadByte();
+        batteryRam.LoadState(reader);
+        prgRam.LoadVolatileState(reader);
+        chrRam.LoadVolatileState(reader);
+        LoadMapperState(reader);
+    }
+
+    protected virtual void SaveMapperState(BinaryWriter writer) { }
+    protected virtual void LoadMapperState(BinaryReader reader) { }
 
     private protected int PrgRamLength => prgRam.Length;
     private protected byte ReadPrgRamOffset(int offset) => prgRam.Read(offset);

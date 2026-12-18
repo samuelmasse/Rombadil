@@ -4,6 +4,7 @@ public class NesMapperMmc1 : NesMapper
 {
     private readonly Memory<byte> prg;
     private readonly Memory<byte> chr;
+    private readonly bool prgRamAlwaysEnabled;
     private byte shift = 0x10;
     private byte control = 0x0C;
     private byte chrBank0;
@@ -14,10 +15,17 @@ public class NesMapperMmc1 : NesMapper
     public NesMapperMmc1(
         Memory<byte> prg,
         Memory<byte> chr,
-        NesCartridgeRamSizes ram) : base(ram)
+        NesCartridgeRamSizes ram) : this(prg, chr, ram, false) { }
+
+    public NesMapperMmc1(
+        Memory<byte> prg,
+        Memory<byte> chr,
+        NesCartridgeRamSizes ram,
+        bool prgRamAlwaysEnabled) : base(ram)
     {
         this.prg = prg;
         this.chr = chr;
+        this.prgRamAlwaysEnabled = prgRamAlwaysEnabled;
         UpdateMirroring();
     }
 
@@ -173,7 +181,7 @@ public class NesMapperMmc1 : NesMapper
         };
     }
 
-    private bool PrgRamDisabled => (prgBank & 0x10) != 0;
+    private bool PrgRamDisabled => !prgRamAlwaysEnabled && (prgBank & 0x10) != 0;
 
     private int PrgBaseOffset
     {
@@ -184,5 +192,25 @@ public class NesMapperMmc1 : NesMapper
 
             return ((chrBank0 >> 4) & 1) * 0x40000;
         }
+    }
+
+    protected override void SaveMapperState(BinaryWriter writer)
+    {
+        writer.Write(shift);
+        writer.Write(control);
+        writer.Write(chrBank0);
+        writer.Write(chrBank1);
+        writer.Write(prgBank);
+        writer.Write(suppressSerialWrites);
+    }
+
+    protected override void LoadMapperState(BinaryReader reader)
+    {
+        shift = reader.ReadByte();
+        control = reader.ReadByte();
+        chrBank0 = reader.ReadByte();
+        chrBank1 = reader.ReadByte();
+        prgBank = reader.ReadByte();
+        suppressSerialWrites = reader.ReadBoolean();
     }
 }

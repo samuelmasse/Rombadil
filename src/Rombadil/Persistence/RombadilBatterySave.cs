@@ -1,12 +1,12 @@
 namespace Rombadil;
 
 [Rombadil]
-public sealed class RombadilBatterySave(RombadilRom rom, RombadilEmulator emulator)
+public class RombadilBatterySave(RombadilRom rom, RombadilEmulator emulator, RombadilAppOptions options)
 {
     private const double FlushIntervalSeconds = 2;
 
     private readonly byte[] snapshot = new byte[emulator.BatterySaveSize];
-    private readonly RombadilSaveFile file = new(rom, RombadilSaveFile.DefaultRoot());
+    private readonly RombadilSaveFile file = new(rom, options.UserPaths.SavesDirectory);
     private double flushElapsed;
     private bool loaded;
 
@@ -16,6 +16,7 @@ public sealed class RombadilBatterySave(RombadilRom rom, RombadilEmulator emulat
             return;
 
         byte[]? data = file.Load(snapshot.Length);
+
         if (data != null)
             emulator.LoadBatterySave(data);
 
@@ -28,6 +29,7 @@ public sealed class RombadilBatterySave(RombadilRom rom, RombadilEmulator emulat
             return;
 
         flushElapsed += delta;
+
         if (flushElapsed < FlushIntervalSeconds)
             return;
 

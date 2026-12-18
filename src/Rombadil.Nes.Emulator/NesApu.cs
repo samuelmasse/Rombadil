@@ -1,12 +1,18 @@
 namespace Rombadil;
 
-public class NesApu(NesMapper mapper, List<int> samples)
+public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
 {
+    private readonly int step1 = region == NesRegion.Pal ? 4157 : 3730;
+    private readonly int step2 = region == NesRegion.Pal ? 8314 : 7458;
+    private readonly int step3 = region == NesRegion.Pal ? 12471 : 11187;
+    private readonly int step4 = region == NesRegion.Pal ? 16628 : 14915;
+    private readonly int step5 = region == NesRegion.Pal ? 20783 : 18641;
+
     private NesApuPulse pulse1 = new(false);
     private NesApuPulse pulse2 = new(true);
     private NesApuTriangle triangle = new();
-    private NesApuNoise noise = new();
-    private NesApuDmc dmc = new(mapper);
+    private NesApuNoise noise = new(region);
+    private NesApuDmc dmc = new(mapper, region);
 
     private bool frameIrq;
     private bool pinFrameIrq;
@@ -19,6 +25,9 @@ public class NesApu(NesMapper mapper, List<int> samples)
 
     public long Cycles => cycles;
     public bool PendingIrq => pinFrameIrq || dmc.IrqFlag;
+    public int ConsumeDmcStallCycles() => dmc.ConsumeStallCycles();
+
+    public NesApu(NesMapper mapper, List<int> samples) : this(mapper, samples, NesRegion.Ntsc) { }
 
     public void Reset()
     {
@@ -34,8 +43,8 @@ public class NesApu(NesMapper mapper, List<int> samples)
         pulse1 = new(false);
         pulse2 = new(true);
         triangle = new();
-        noise = new();
-        dmc = new(mapper);
+        noise = new(region);
+        dmc = new(mapper, region);
         mapper.ResetAudio();
     }
 
@@ -80,13 +89,14 @@ public class NesApu(NesMapper mapper, List<int> samples)
     {
         if ((cycles % 2) != 1)
             return false;
-        int frame = frameFiveStep ? 18641 : 14915;
-        return frameCycle == 7458 || frameCycle == frame + 1;
+
+        int frame = frameFiveStep ? step5 : step4;
+        return frameCycle == step2 || frameCycle == frame + 1;
     }
 
     public void Step()
     {
-        int frame = frameFiveStep ? 18641 : 14915;
+        int frame = frameFiveStep ? step5 : step4;
 
         if (cycles % 2 == 0)
         {
@@ -97,14 +107,14 @@ public class NesApu(NesMapper mapper, List<int> samples)
         }
         else
         {
-            if (frameCycle == 3730)
+            if (frameCycle == step1)
                 ClockEnvelopes();
-            else if (frameCycle == 7458)
+            else if (frameCycle == step2)
             {
                 ClockEnvelopes();
                 ClockLengthAndSweep();
             }
-            else if (frameCycle == 11187)
+            else if (frameCycle == step3)
                 ClockEnvelopes();
             else if (frameCycle == frame + 1)
             {
@@ -210,5 +220,40 @@ public class NesApu(NesMapper mapper, List<int> samples)
         pulse2.ClockEnvelope();
         noise.ClockEnvelope();
         triangle.ClockLinear();
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(frameIrq);
+        writer.Write(pinFrameIrq);
+        writer.Write(pinFrameIrqNext);
+        writer.Write(frameFiveStep);
+        writer.Write(frameIrqInhibit);
+        writer.Write(frameCycle);
+        writer.Write(frameIrqAssertCycles);
+        writer.Write(cycles);
+        pulse1.SaveState(writer);
+        pulse2.SaveState(writer);
+        triangle.SaveState(writer);
+        noise.SaveState(writer);
+        dmc.SaveState(writer);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        frameIrq = reader.ReadBoolean();
+        pinFrameIrq = reader.ReadBoolean();
+        pinFrameIrqNext = reader.ReadBoolean();
+        frameFiveStep = reader.ReadBoolean();
+        frameIrqInhibit = reader.ReadBoolean();
+        frameCycle = reader.ReadInt32();
+        frameIrqAssertCycles = reader.ReadInt32();
+        cycles = reader.ReadInt64();
+        pulse1.LoadState(reader);
+        pulse2.LoadState(reader);
+        triangle.LoadState(reader);
+        noise.LoadState(reader);
+        dmc.LoadState(reader);
+        samples.Clear();
     }
 }

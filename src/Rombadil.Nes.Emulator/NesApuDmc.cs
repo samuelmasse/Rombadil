@@ -1,12 +1,23 @@
 namespace Rombadil;
 
-public class NesApuDmc(NesMapper mapper)
+public class NesApuDmc(NesMapper mapper, NesRegion region)
 {
-    private static readonly int[] rates =
+    private const int DmaStallCycles = 4;
+
+    private static readonly int[] ntscRates =
     [
         428, 380, 340, 320, 286, 254, 226, 214,
         190, 160, 142, 128, 106,  84,  72,  54
     ];
+
+    private static readonly int[] palRates =
+    [
+        398, 354, 316, 298, 276, 236, 210, 198,
+        176, 148, 132, 118,  98,  78,  66,  50
+    ];
+
+    private readonly int[] rates = region == NesRegion.Pal ? palRates : ntscRates;
+    private int pendingStallCycles;
 
     private bool enabled;
     private bool irqEnable;
@@ -27,6 +38,15 @@ public class NesApuDmc(NesMapper mapper)
 
     public bool Enabled => enabled;
     public bool IrqFlag => irqFlag;
+
+    public NesApuDmc(NesMapper mapper) : this(mapper, NesRegion.Ntsc) { }
+
+    public int ConsumeStallCycles()
+    {
+        int stall = pendingStallCycles;
+        pendingStallCycles = 0;
+        return stall;
+    }
 
     public float Sample()
     {
@@ -122,7 +142,9 @@ public class NesApuDmc(NesMapper mapper)
         if (sampleRemaining <= 0)
             return;
 
-        sampleBuffer = mapper.ReadPrgRom(currentAddress++);
+        sampleBuffer = mapper.ReadPrgRom(currentAddress);
+        currentAddress = currentAddress == 0xFFFF ? (ushort)0x8000 : (ushort)(currentAddress + 1);
+        pendingStallCycles += DmaStallCycles;
         bufferFilled = true;
         sampleRemaining--;
 
@@ -141,5 +163,47 @@ public class NesApuDmc(NesMapper mapper)
                 enabled = false;
             }
         }
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(pendingStallCycles);
+        writer.Write(enabled);
+        writer.Write(irqEnable);
+        writer.Write(loop);
+        writer.Write(rateIndex);
+        writer.Write(sampleAddress);
+        writer.Write(sampleLength);
+        writer.Write(currentAddress);
+        writer.Write(sampleRemaining);
+        writer.Write(irqFlag);
+        writer.Write(sampleBuffer);
+        writer.Write(shiftRegister);
+        writer.Write(bitCounter);
+        writer.Write(outputLevel);
+        writer.Write(timer);
+        writer.Write(bufferFilled);
+        writer.Write(silence);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        pendingStallCycles = reader.ReadInt32();
+        enabled = reader.ReadBoolean();
+        irqEnable = reader.ReadBoolean();
+        loop = reader.ReadBoolean();
+        rateIndex = reader.ReadByte();
+        sampleAddress = reader.ReadUInt16();
+        sampleLength = reader.ReadInt32();
+        currentAddress = reader.ReadUInt16();
+        sampleRemaining = reader.ReadInt32();
+        irqFlag = reader.ReadBoolean();
+        sampleBuffer = reader.ReadByte();
+        shiftRegister = reader.ReadByte();
+        bitCounter = reader.ReadInt32();
+        outputLevel = reader.ReadByte();
+        timer = reader.ReadInt32();
+        bufferFilled = reader.ReadBoolean();
+        silence = reader.ReadBoolean();
     }
 }

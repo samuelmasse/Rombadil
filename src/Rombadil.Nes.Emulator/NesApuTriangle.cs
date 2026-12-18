@@ -85,4 +85,34 @@ public class NesApuTriangle
         }
         else timerCounter--;
     }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(length);
+        writer.Write(enabled);
+        writer.Write(halted);
+        writer.Write(timerPeriod);
+        writer.Write(timerCounter);
+        writer.Write(linearReload);
+        writer.Write(linearControl);
+        writer.Write(linearReloadFlag);
+        writer.Write(sequenceIndex);
+        writer.Write(linearCounter);
+        writer.Write(outputLevel);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        length = reader.ReadInt32();
+        enabled = reader.ReadBoolean();
+        halted = reader.ReadBoolean();
+        timerPeriod = reader.ReadInt32();
+        timerCounter = reader.ReadInt32();
+        linearReload = reader.ReadByte();
+        linearControl = reader.ReadBoolean();
+        linearReloadFlag = reader.ReadBoolean();
+        sequenceIndex = reader.ReadInt32();
+        linearCounter = reader.ReadInt32();
+        outputLevel = reader.ReadInt32();
+    }
 }

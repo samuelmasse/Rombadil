@@ -66,4 +66,16 @@ public class NesPpuMemory(NesMapper mapper)
             addr = (ushort)(addr & 0xFFEF);
         palette[addr - 0x3F00] = value;
     }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(vram);
+        writer.Write(palette);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        reader.ReadExactly(vram);
+        reader.ReadExactly(palette);
+    }
 }

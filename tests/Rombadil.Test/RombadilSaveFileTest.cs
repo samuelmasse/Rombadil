@@ -1,7 +1,7 @@
 namespace Rombadil;
 
 [TestClass]
-public sealed class RombadilSaveFileTest
+public class RombadilSaveFileTest
 {
     private string root = null!;
     private RombadilRom rom = null!;
@@ -10,7 +10,7 @@ public sealed class RombadilSaveFileTest
     public void Initialize()
     {
         root = Path.Combine(Path.GetTempPath(), "Rombadil.Test", Guid.NewGuid().ToString("N"));
-        rom = new RombadilRom([1, 2, 3, 4]);
+        rom = RombadilRom.FromBytes("Test", null, [1, 2, 3, 4], default);
     }
 
     [TestCleanup]
@@ -44,7 +44,7 @@ public sealed class RombadilSaveFileTest
         file.Write([1, 1]);
         file.Write([2, 2]);
 
-        var sameRom = new RombadilSaveFile(new RombadilRom([1, 2, 3, 4]), root);
+        var sameRom = new RombadilSaveFile(RombadilRom.FromBytes("Test", null, [1, 2, 3, 4], default), root);
 
         CollectionAssert.AreEqual(new byte[] { 2, 2 }, sameRom.Load(2));
         Assert.AreEqual(1, Directory.GetFiles(root, "*.sav").Length);

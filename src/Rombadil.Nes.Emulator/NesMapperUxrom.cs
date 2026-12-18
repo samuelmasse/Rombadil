@@ -62,4 +62,6 @@ public class NesMapperUxrom : NesMapper
         return chr.Span[addr % chr.Length];
     }
 
+    protected override void SaveMapperState(BinaryWriter writer) => writer.Write(selectedBank);
+    protected override void LoadMapperState(BinaryReader reader) => selectedBank = reader.ReadByte();
 }

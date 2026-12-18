@@ -4,8 +4,8 @@ public class NesPpu
 {
     public const int ScreenWidth = 256;
     public const int ScreenHeight = 240;
-    private const int ScanlinesPerFrame = 262;
-    private const int PreRenderScanline = 261;
+    private const int NtscScanlinesPerFrame = 262;
+    private const int PalScanlinesPerFrame = 312;
     private const int VBlankStartScanline = 241;
     private const int CyclesPerScanline = 341;
     private const int NmiDelayCycles = 9;
@@ -27,6 +27,10 @@ public class NesPpu
     private readonly NesPpuBackground bg;
     private readonly NesPpuSprite sprites;
     private readonly byte[] backBuffer;
+    private readonly bool isPal;
+    private readonly int scanlinesPerFrame;
+    private readonly int preRenderScanline;
+    private byte[] paletteRgb = NesPpuPalette.Rgb;
 
     private long cycles;
     private int cycle;
@@ -48,17 +52,24 @@ public class NesPpu
     public byte OamAddr => oamAddr;
     private bool NmiOutput => (ctrl & CtrlNmiEnable) != 0 && (status & StatusVBlank) != 0;
     private bool InVblankNmiSuppressionWindow => scanline == VBlankStartScanline && cycle > 0 && cycle <= 3;
-    private bool InVblankClearNmiEnableRace => scanline == PreRenderScanline && cycle == 1;
+    private bool InVblankClearNmiEnableRace => scanline == preRenderScanline && cycle == 1;
 
-    public NesPpu(NesMapper mapper, Memory<byte> framebuffer)
+    public NesPpu(NesMapper mapper, Memory<byte> framebuffer) : this(mapper, framebuffer, NesRegion.Ntsc) { }
+
+    public NesPpu(NesMapper mapper, Memory<byte> framebuffer, NesRegion region)
     {
         this.mapper = mapper;
         this.framebuffer = framebuffer;
+        isPal = region == NesRegion.Pal;
+        scanlinesPerFrame = isPal ? PalScanlinesPerFrame : NtscScanlinesPerFrame;
+        preRenderScanline = scanlinesPerFrame - 1;
         memory = new NesPpuMemory(mapper);
         bg = new NesPpuBackground(memory, mapper);
         sprites = new NesPpuSprite(mapper);
         backBuffer = new byte[ScreenWidth * ScreenHeight * 4];
     }
+
+    public void SetPalette(NesPalettePreset preset) => paletteRgb = NesPpuPalette.GetRgb(preset);
 
     public void Reset()
     {
@@ -88,7 +99,7 @@ public class NesPpu
     {
         bool rendering = (mask & MaskRenderingEnabled) != 0;
         bool visibleLine = scanline < ScreenHeight;
-        bool prerenderLine = scanline == PreRenderScanline;
+        bool prerenderLine = scanline == preRenderScanline;
         bool fetchLine = visibleLine || prerenderLine;
 
         UpdateVBlankAndNmi(prerenderLine);
@@ -100,20 +111,20 @@ public class NesPpu
             mapper.NotifyScanline(scanline);
 
         if (fetchLine && rendering)
-            bg.RunPipeline(cycle, prerenderLine, ctrl);
+            bg.RunPipeline(cycle, prerenderLine, ctrl, cycles);
 
         RunSpritePipeline(visibleLine, prerenderLine);
+
+        if (fetchLine && rendering)
+            NotifySpriteFetchAddress();
 
         if (visibleLine && cycle >= 1 && cycle <= ScreenWidth)
             sprites.TickShifters();
 
-        if (fetchLine && cycle == 260 && rendering)
-            mapper.ClockIrq();
-
         bool frameCompleted = AdvanceCycleAndScanline(prerenderLine, renderingPreviousCycle);
         renderingPreviousCycle = rendering;
 
-        if (frameCompleted || scanline == PreRenderScanline && cycle == CyclesPerScanline - 1)
+        if (frameCompleted || scanline == preRenderScanline && cycle == CyclesPerScanline - 1)
         {
             backBuffer.AsMemory().CopyTo(framebuffer);
             return true;
@@ -170,9 +181,26 @@ public class NesPpu
         sprites.LoadShifters(targetLine, ctrl);
     }
 
+    private void NotifySpriteFetchAddress()
+    {
+        if (cycle < 257 || cycle > 320)
+            return;
+
+        int slot = (cycle - 257) >> 3;
+        int phase = (cycle - 257) & 7;
+
+        switch (phase)
+        {
+            case 0: mapper.NotifyPpuAddress(0x2000, cycles); break;
+            case 2: mapper.NotifyPpuAddress(0x23C0, cycles); break;
+            case 4: mapper.NotifyPpuAddress(sprites.GetPatternAddress(slot), cycles); break;
+            case 6: mapper.NotifyPpuAddress((ushort)(sprites.GetPatternAddress(slot) + 8), cycles); break;
+        }
+    }
+
     private bool AdvanceCycleAndScanline(bool prerenderLine, bool rendering)
     {
-        if (prerenderLine && !evenFrame && rendering && cycle == CyclesPerScanline - 2)
+        if (!isPal && prerenderLine && !evenFrame && rendering && cycle == CyclesPerScanline - 2)
         {
             cycles++;
             SkipOddFrameCycle();
@@ -187,7 +215,7 @@ public class NesPpu
 
         cycle = 0;
 
-        scanline = (scanline + 1) % ScanlinesPerFrame;
+        scanline = (scanline + 1) % scanlinesPerFrame;
         if (scanline == 0)
             evenFrame = !evenFrame;
         if (scanline == 240)
@@ -228,9 +256,9 @@ public class NesPpu
         int emphasis = (mask >> MaskEmphasisShift) & 7;
         int rgbIndex = (emphasis * 64 + (colorIndex & 0x3F)) * 3;
         int dst = (yScreen * ScreenWidth + xScreen) * 4;
-        backBuffer[dst + 0] = NesPpuPalette.Rgb[rgbIndex + 0];
-        backBuffer[dst + 1] = NesPpuPalette.Rgb[rgbIndex + 1];
-        backBuffer[dst + 2] = NesPpuPalette.Rgb[rgbIndex + 2];
+        backBuffer[dst + 0] = paletteRgb[rgbIndex + 0];
+        backBuffer[dst + 1] = paletteRgb[rgbIndex + 1];
+        backBuffer[dst + 2] = paletteRgb[rgbIndex + 2];
         backBuffer[dst + 3] = 0xFF;
     }
 
@@ -275,7 +303,7 @@ public class NesPpu
         {
             2 => ReadStatus(),
             4 => sprites.ReadOam(oamAddr),
-            7 => bg.ReadData(ctrl),
+            7 => bg.ReadData(ctrl, cycles),
             _ => dataBus,
         };
 
@@ -307,8 +335,8 @@ public class NesPpu
             case 3: oamAddr = value; break;
             case 4: sprites.WriteOam(oamAddr, value); oamAddr++; break;
             case 5: bg.WriteScroll(value); break;
-            case 6: bg.WriteAddr(value); break;
-            case 7: bg.WriteData(ctrl, value); break;
+            case 6: bg.WriteAddr(value, cycles); break;
+            case 7: bg.WriteData(ctrl, value, cycles); break;
         }
     }
 
@@ -358,5 +386,50 @@ public class NesPpu
         cycle = 0;
         scanline = 0;
         evenFrame = !evenFrame;
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(cycles);
+        writer.Write(cycle);
+        writer.Write(scanline);
+        writer.Write(evenFrame);
+        writer.Write(ctrl);
+        writer.Write(mask);
+        writer.Write(status);
+        writer.Write(dataBus);
+        writer.Write(oamAddr);
+        writer.Write(nmiDelay);
+        writer.Write(nmiPending);
+        writer.Write(nmiSuppressed);
+        writer.Write(vblankSuppressed);
+        writer.Write(renderingPreviousCycle);
+        writer.Write(backBuffer);
+        memory.SaveState(writer);
+        bg.SaveState(writer);
+        sprites.SaveState(writer);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        cycles = reader.ReadInt64();
+        cycle = reader.ReadInt32();
+        scanline = reader.ReadInt32();
+        evenFrame = reader.ReadBoolean();
+        ctrl = reader.ReadByte();
+        mask = reader.ReadByte();
+        status = reader.ReadByte();
+        dataBus = reader.ReadByte();
+        oamAddr = reader.ReadByte();
+        nmiDelay = reader.ReadInt32();
+        nmiPending = reader.ReadBoolean();
+        nmiSuppressed = reader.ReadBoolean();
+        vblankSuppressed = reader.ReadBoolean();
+        renderingPreviousCycle = reader.ReadBoolean();
+        reader.ReadExactly(backBuffer);
+        backBuffer.AsMemory().CopyTo(framebuffer);
+        memory.LoadState(reader);
+        bg.LoadState(reader);
+        sprites.LoadState(reader);
     }
 }

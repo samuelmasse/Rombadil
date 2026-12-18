@@ -44,7 +44,7 @@ public class NesApuPulse(bool isSecondChannel)
 
     public float Sample()
     {
-        if (length == 0 || timerPeriod < 8 || timerPeriod > 0b0111_1111_1111)
+        if (length == 0 || IsSweepMuted())
             return 0;
 
         int vol = constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
@@ -123,26 +123,29 @@ public class NesApuPulse(bool isSecondChannel)
 
     public void ClockSweep()
     {
-        if (sweepReload)
+        int target = SweepTargetPeriod();
+        bool muted = IsSweepMuted();
+
+        if (sweepDivider == 0 && sweepEnabled && sweepShift > 0 && !muted)
+            timerPeriod = target;
+
+        if (sweepDivider == 0 || sweepReload)
         {
             sweepDivider = sweepPeriod;
             sweepReload = false;
         }
-        else if (--sweepDivider <= 0)
-        {
-            sweepDivider = sweepPeriod;
-            if (sweepEnabled && sweepShift > 0)
-            {
-                int delta = timerPeriod >> sweepShift;
-                int target = sweepNegate
-                    ? timerPeriod - (isSecondChannel ? delta + 1 : delta)
-                    : timerPeriod + delta;
-
-                if (target >= 8 && target <= 0b0111_1111_1111)
-                    timerPeriod = target;
-            }
-        }
+        else sweepDivider--;
     }
+
+    private int SweepTargetPeriod()
+    {
+        int delta = timerPeriod >> sweepShift;
+        return sweepNegate
+            ? timerPeriod - (isSecondChannel ? delta : delta + 1)
+            : timerPeriod + delta;
+    }
+
+    private bool IsSweepMuted() => timerPeriod < 8 || (!sweepNegate && SweepTargetPeriod() > 0b0111_1111_1111);
 
     public void ClockEnvelope()
     {
@@ -188,5 +191,63 @@ public class NesApuPulse(bool isSecondChannel)
 
         lengthClockedThisStep = false;
         lengthWasNonZeroBeforeClock = false;
+    }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(length);
+        writer.Write(enabled);
+        writer.Write(halted);
+        writer.Write(pendingHalt);
+        writer.Write(pendingHaltValue);
+        writer.Write(pendingReload);
+        writer.Write(pendingReloadValue);
+        writer.Write(lengthClockedThisStep);
+        writer.Write(lengthWasNonZeroBeforeClock);
+        writer.Write(duty);
+        writer.Write(dutyStep);
+        writer.Write(timerPeriod);
+        writer.Write(timerCounter);
+        writer.Write(constantVolume);
+        writer.Write(volumeOrEnvelope);
+        writer.Write(envelopeLoop);
+        writer.Write(envelopeStart);
+        writer.Write(envelopeDivider);
+        writer.Write(envelopeDecayLevel);
+        writer.Write(sweepEnabled);
+        writer.Write(sweepPeriod);
+        writer.Write(sweepNegate);
+        writer.Write(sweepShift);
+        writer.Write(sweepDivider);
+        writer.Write(sweepReload);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        length = reader.ReadInt32();
+        enabled = reader.ReadBoolean();
+        halted = reader.ReadBoolean();
+        pendingHalt = reader.ReadBoolean();
+        pendingHaltValue = reader.ReadBoolean();
+        pendingReload = reader.ReadBoolean();
+        pendingReloadValue = reader.ReadByte();
+        lengthClockedThisStep = reader.ReadBoolean();
+        lengthWasNonZeroBeforeClock = reader.ReadBoolean();
+        duty = reader.ReadInt32();
+        dutyStep = reader.ReadInt32();
+        timerPeriod = reader.ReadInt32();
+        timerCounter = reader.ReadInt32();
+        constantVolume = reader.ReadBoolean();
+        volumeOrEnvelope = reader.ReadInt32();
+        envelopeLoop = reader.ReadBoolean();
+        envelopeStart = reader.ReadBoolean();
+        envelopeDivider = reader.ReadInt32();
+        envelopeDecayLevel = reader.ReadInt32();
+        sweepEnabled = reader.ReadBoolean();
+        sweepPeriod = reader.ReadInt32();
+        sweepNegate = reader.ReadBoolean();
+        sweepShift = reader.ReadInt32();
+        sweepDivider = reader.ReadInt32();
+        sweepReload = reader.ReadBoolean();
     }
 }

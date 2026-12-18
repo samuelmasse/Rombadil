@@ -50,4 +50,20 @@ public class NesController
 
         return result;
     }
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write((byte)currentState);
+        writer.Write((byte)latchedState);
+        writer.Write(bitIndex);
+        writer.Write(strobe);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        currentState = (NesButtons)reader.ReadByte();
+        latchedState = (NesButtons)reader.ReadByte();
+        bitIndex = reader.ReadInt32();
+        strobe = reader.ReadBoolean();
+    }
 }

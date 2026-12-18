@@ -2,34 +2,39 @@ namespace Rombadil;
 
 [Root]
 public class RootRombadilLoadState(
-    RootState state,
-    RootScope root,
     RootScreen screen,
-    RootFileDialogs dialogs,
-    RombadilStartupRom startupRom) : State
+    RombadilAppOptions options,
+    RombadilControls controls,
+    RombadilSession session) : State
 {
+    private const float NtscPixelAspect = 8f / 7f;
+
     public override void Load()
     {
-        var bytes = startupRom.Bytes;
+        ConfigureWindow();
+        controls.EnsureRegistered();
+        session.Initialize();
 
-        if (bytes == null)
+        if (!string.IsNullOrWhiteSpace(options.InitialRomPath) && session.TryLaunchRomPath(options.InitialRomPath))
+            return;
+
+        session.ReturnHome();
+    }
+
+    private void ConfigureWindow()
+    {
+        if (options.ApplyDefaultWindowSize)
         {
-            var selected = dialogs.OpenFile([new("NES ROM", "nes")]);
-
-            if (selected == null || !File.Exists(selected))
-            {
-                screen.Close();
-                return;
-            }
-
-            bytes = File.ReadAllBytes(selected);
+            float correctedPixelWidth = NesPpu.ScreenWidth * NtscPixelAspect;
+            var monitorSize = screen.MonitorSize;
+            float scale = MathF.Min(
+                monitorSize.X * 4 / 5 / correctedPixelWidth,
+                monitorSize.Y * 4 / 5 / (float)NesPpu.ScreenHeight);
+            uint width = Math.Max(920u, (uint)Math.Round(correctedPixelWidth * scale));
+            uint height = Math.Max(660u, (uint)Math.Round(NesPpu.ScreenHeight * scale));
+            screen.Size = (width, height);
         }
 
-        root.Scope<RombadilScope>()
-            .With(new RombadilRom(bytes))
-            .Run(x => x.Scope<RombadilLoaderScope>()
-                .Run(x => x.Get<RombadilWindowLoader>().Run())
-                .Run(x => x.Get<RombadilRuntimeLoader>().Run()))
-            .Run(x => state.Current = x.New<RombadilRunState>());
+        screen.IsVisible = true;
     }
 }

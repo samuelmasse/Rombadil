@@ -541,4 +541,86 @@ public class NesMapperMmc5 : NesMapper
                 break;
         }
     }
+
+    protected override void SaveMapperState(BinaryWriter writer)
+    {
+        writer.Write(exRam);
+        writer.Write(prgMode);
+        writer.Write(chrMode);
+        writer.Write(prgBank);
+
+        for (int i = 0; i < chrBankA.Length; i++)
+            writer.Write(chrBankA[i]);
+
+        for (int i = 0; i < chrBankB.Length; i++)
+            writer.Write(chrBankB[i]);
+
+        writer.Write(chrUpper);
+        writer.Write(prgRamBank);
+        writer.Write(prgRamProtect1);
+        writer.Write(prgRamProtect2);
+        writer.Write(ntMapping);
+        writer.Write(fillTile);
+        writer.Write(fillAttr);
+        writer.Write(chrIoUsesBankB);
+        writer.Write(sprite8x16);
+        writer.Write(substitutionsEnabled);
+        writer.Write(scanlineCounter);
+        writer.Write(scanlineTarget);
+        writer.Write(irqEnable);
+        writer.Write(irqInternalPending);
+        writer.Write(inFrame);
+        writer.Write(exRamMode);
+        writer.Write(mulA);
+        writer.Write(mulB);
+        writer.Write(pcmReadMode);
+        writer.Write(pcmIrqEnable);
+        writer.Write(pcmIrqPending);
+        writer.Write(pcmDac);
+        writer.Write(audioCycles);
+        writer.Write(audioFrameCycle);
+        audioPulse1.SaveState(writer);
+        audioPulse2.SaveState(writer);
+    }
+
+    protected override void LoadMapperState(BinaryReader reader)
+    {
+        reader.ReadExactly(exRam);
+        prgMode = reader.ReadByte();
+        chrMode = reader.ReadByte();
+        reader.ReadExactly(prgBank);
+
+        for (int i = 0; i < chrBankA.Length; i++)
+            chrBankA[i] = reader.ReadInt32();
+
+        for (int i = 0; i < chrBankB.Length; i++)
+            chrBankB[i] = reader.ReadInt32();
+
+        chrUpper = reader.ReadByte();
+        prgRamBank = reader.ReadByte();
+        prgRamProtect1 = reader.ReadByte();
+        prgRamProtect2 = reader.ReadByte();
+        ntMapping = reader.ReadByte();
+        fillTile = reader.ReadByte();
+        fillAttr = reader.ReadByte();
+        chrIoUsesBankB = reader.ReadBoolean();
+        sprite8x16 = reader.ReadBoolean();
+        substitutionsEnabled = reader.ReadBoolean();
+        scanlineCounter = reader.ReadInt32();
+        scanlineTarget = reader.ReadByte();
+        irqEnable = reader.ReadBoolean();
+        irqInternalPending = reader.ReadBoolean();
+        inFrame = reader.ReadBoolean();
+        exRamMode = reader.ReadByte();
+        mulA = reader.ReadByte();
+        mulB = reader.ReadByte();
+        pcmReadMode = reader.ReadBoolean();
+        pcmIrqEnable = reader.ReadBoolean();
+        pcmIrqPending = reader.ReadBoolean();
+        pcmDac = reader.ReadByte();
+        audioCycles = reader.ReadInt64();
+        audioFrameCycle = reader.ReadInt32();
+        audioPulse1.LoadState(reader);
+        audioPulse2.LoadState(reader);
+    }
 }

@@ -56,4 +56,7 @@ public class NesMapper148 : NesMapper
         if (chr.Length == 0)
             WriteChrRam(addr, value);
     }
+
+    protected override void SaveMapperState(BinaryWriter writer) => writer.Write(selectedBank);
+    protected override void LoadMapperState(BinaryReader reader) => selectedBank = reader.ReadByte();
 }

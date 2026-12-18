@@ -26,7 +26,7 @@ public class BatterySaveTest
     public void Header_SeparatesInesBatteryRam()
     {
         byte[] rom = CreateRom(mapper: 0, battery: true, prgRamUnits: 1);
-        var header = new NesRomHeader(rom);
+        var header = NesRomHeader.Parse(rom);
 
         Assert.AreEqual(0, header.PrgRamSize);
         Assert.AreEqual(0x2000, header.PrgNvRamSize);
@@ -41,7 +41,7 @@ public class BatterySaveTest
         rom[7] = 0x08;
         rom[10] = 0x87;
         rom[11] = 0x65;
-        var header = new NesRomHeader(rom);
+        var header = NesRomHeader.Parse(rom);
 
         Assert.AreEqual(0x2000, header.PrgRamSize);
         Assert.AreEqual(0x4000, header.PrgNvRamSize);

@@ -1,11 +1,12 @@
 namespace Rombadil;
 
-public sealed class NesBatteryRam(int length)
+public class NesBatteryRam(int length)
 {
     private readonly byte[] data = new byte[length];
+    private bool dirty;
 
     public int Length => data.Length;
-    public bool Dirty { get; private set; }
+    public bool Dirty => dirty;
 
     public byte Read(int index) => data[index];
 
@@ -15,7 +16,7 @@ public sealed class NesBatteryRam(int length)
             return;
 
         data[index] = value;
-        Dirty = true;
+        dirty = true;
     }
 
     public void Load(ReadOnlySpan<byte> source)
@@ -24,7 +25,7 @@ public sealed class NesBatteryRam(int length)
             throw new ArgumentException($"Expected {data.Length} save bytes, received {source.Length}.", nameof(source));
 
         source.CopyTo(data);
-        Dirty = false;
+        dirty = false;
     }
 
     public void CopyTo(Span<byte> destination)
@@ -35,5 +36,22 @@ public sealed class NesBatteryRam(int length)
         data.CopyTo(destination);
     }
 
-    public void MarkClean() => Dirty = false;
+    public void MarkClean() => dirty = false;
+
+    public void SaveState(BinaryWriter writer)
+    {
+        writer.Write(data.Length);
+        writer.Write(data);
+    }
+
+    public void LoadState(BinaryReader reader)
+    {
+        int len = reader.ReadInt32();
+
+        if (len != data.Length)
+            throw new InvalidDataException($"Battery RAM size mismatch ({len} vs {data.Length}).");
+
+        reader.ReadExactly(data);
+        dirty = true;
+    }
 }

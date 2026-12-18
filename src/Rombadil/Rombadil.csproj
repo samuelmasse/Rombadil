@@ -8,12 +8,26 @@
     <ItemGroup>
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.UI.Blend\AlvorKit.Engine.UI.Blend.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.UI.Generator\AlvorKit.UI.Generator.csproj"
+            OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\Rombadil.Nes.Emulator\Rombadil.Nes.Emulator.csproj" />
     </ItemGroup>
 
     <ItemGroup>
         <Using Include="AlvorKit" />
+        <Using Include="AlvorKit.UiSyntax">
+            <Static>true</Static>
+        </Using>
+        <Using Include="System.Globalization" />
+        <Using Include="System.IO.Compression" />
         <Using Include="System.Security.Cryptography" />
+        <Using Include="Tomlyn" />
+        <Using Include="Tomlyn.Model" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\res\Icon.png" LogicalName="Rombadil.Icon.png" />
     </ItemGroup>
 
     <Target Name="EnsureAlvorKitSibling" BeforeTargets="ResolveProjectReferences">
