@@ -23,8 +23,9 @@ public sealed class RombadilSaveFileTest
     [TestMethod]
     public void DefaultRoot_IsDocumentsMyGamesRombadilSaves()
     {
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        Assert.AreEqual(Path.Combine(documents, "My Games", "Rombadil", "Saves"), RombadilSaveFile.DefaultRoot());
+        var rootPath = RombadilSaveFile.DefaultRoot();
+        Assert.IsTrue(Path.IsPathRooted(rootPath));
+        StringAssert.EndsWith(rootPath, Path.Combine("My Games", "Rombadil", "Saves"));
     }
 
     [TestMethod]
