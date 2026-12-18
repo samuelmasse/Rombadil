@@ -1,8 +1,11 @@
-.vs
-.vscode
-bin
-obj
-out
-dist
+.vs/
+.vscode/
+bin/
+dist/
+obj/
+out/
+tmp/
+
+# Generated repository solution and local editor workspaces.
 /*.slnx
 /*.code-workspace

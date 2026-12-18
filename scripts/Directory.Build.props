@@ -1,18 +1,9 @@
 <Project>
 
-    <PropertyGroup>
-        <OutputType>Exe</OutputType>
-        <TargetFramework>net11.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+    <Import Project="..\Directory.Build.props" />
 
     <PropertyGroup>
-        <RombadilRepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RombadilRepositoryRoot>
-        <AlvorKitRoot>$([System.IO.Path]::GetFullPath('$(RombadilRepositoryRoot)..\AlvorKit\'))</AlvorKitRoot>
-        <BaseOutputPath>..\..\bin\$(MSBuildProjectName)</BaseOutputPath>
-        <BaseIntermediateOutputPath>..\..\obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
-        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <OutputType>Exe</OutputType>
     </PropertyGroup>
 
     <ItemGroup>
