@@ -4,11 +4,7 @@ public sealed class RombadilSaveFile(RombadilRom rom, string root)
 {
     private readonly string path = Path.Combine(root, $"{Convert.ToHexString(SHA256.HashData(rom.Bytes)).ToLowerInvariant()}.sav");
 
-    public static string DefaultRoot() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        "My Games",
-        "Rombadil",
-        "Saves");
+    public static string DefaultRoot() => new GameUserPaths("Rombadil").SavesDirectory;
 
     public byte[]? Load(int expectedLength)
     {

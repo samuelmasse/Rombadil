@@ -4,11 +4,10 @@ namespace Rombadil;
 public class RombadilRunState(
     RootBackbuffer backbuffer,
     RootCanvas canvas,
-    RootGamepads gamepads,
     RootInput input,
-    RootKeyboard keyboard,
     RootMouse mouse,
     RootSprites sprites,
+    RombadilControls controls,
     RombadilScope scope,
     RombadilAudio audio,
     RombadilBatterySave batterySave,
@@ -41,11 +40,8 @@ public class RombadilRunState(
 
         EmulatorInput();
 
-        var c1 = FilterInput(KeyboardInput(Keys.S, Keys.A, Keys.W, Keys.Q,
-            Keys.Up, Keys.Down, Keys.Left, Keys.Right) | ControllerInput(0));
-
-        var c2 = FilterInput(KeyboardInput(Keys.F, Keys.D, Keys.R, Keys.E,
-            Keys.U, Keys.J, Keys.H, Keys.K) | ControllerInput(1));
+        var c1 = controls.ReadPlayer1();
+        var c2 = controls.ReadPlayer2();
 
         if (!paused && cycles > 0)
         {
@@ -120,13 +116,13 @@ public class RombadilRunState(
 
     private void EmulatorInput()
     {
-        if (keyboard.IsKeyPressed(Keys.P))
+        if (controls.FastForward.WasPressed)
             fullSpeed = !fullSpeed;
 
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.Pause.WasPressed)
             paused = !paused;
 
-        if (keyboard.IsKeyDown(Keys.LeftControl) && keyboard.IsKeyPressed(Keys.R))
+        if (controls.Reset.WasPressed)
         {
             emulator.Reset();
             audio.Drop();
@@ -134,64 +130,13 @@ public class RombadilRunState(
 
         if (!fullSpeed)
         {
-            if (speed > 0.25 && keyboard.IsKeyPressed(Keys.LeftBracket)) speed /= 2;
-            if (speed < 8.0 && keyboard.IsKeyPressed(Keys.RightBracket)) speed *= 2;
+            var speedStep = controls.Speed.DigitalStep;
+
+            if (speedStep < 0 && speed > 0.25)
+                speed /= 2;
+            else if (speedStep > 0 && speed < 8.0)
+                speed *= 2;
         }
-    }
-
-    private NesButtons KeyboardInput(Keys a, Keys b, Keys start, Keys select, Keys up, Keys down, Keys left, Keys right)
-    {
-        NesButtons c = 0;
-
-        if (keyboard.IsKeyDown(a)) c |= NesButtons.A;
-        if (keyboard.IsKeyDown(b)) c |= NesButtons.B;
-        if (keyboard.IsKeyDown(start)) c |= NesButtons.Start;
-        if (keyboard.IsKeyDown(select)) c |= NesButtons.Select;
-        if (keyboard.IsKeyDown(up)) c |= NesButtons.Up;
-        if (keyboard.IsKeyDown(down)) c |= NesButtons.Down;
-        if (keyboard.IsKeyDown(left)) c |= NesButtons.Left;
-        if (keyboard.IsKeyDown(right)) c |= NesButtons.Right;
-
-        return c;
-    }
-
-    private NesButtons ControllerInput(int index)
-    {
-        NesButtons c = 0;
-
-        if (gamepads.IsButtonDown(index, GamepadButtons.A)) c |= NesButtons.A;
-        if (gamepads.IsButtonDown(index, GamepadButtons.X)) c |= NesButtons.B;
-        if (gamepads.IsButtonDown(index, GamepadButtons.Start)) c |= NesButtons.Start;
-        if (gamepads.IsButtonDown(index, GamepadButtons.Back)) c |= NesButtons.Select;
-        if (gamepads.IsButtonDown(index, GamepadButtons.DPadUp)) c |= NesButtons.Up;
-        if (gamepads.IsButtonDown(index, GamepadButtons.DPadDown)) c |= NesButtons.Down;
-        if (gamepads.IsButtonDown(index, GamepadButtons.DPadLeft)) c |= NesButtons.Left;
-        if (gamepads.IsButtonDown(index, GamepadButtons.DPadRight)) c |= NesButtons.Right;
-
-        if (gamepads.Axis(index, GamepadAxis.LeftX) < -0.4) c |= NesButtons.Left;
-        if (gamepads.Axis(index, GamepadAxis.LeftX) > 0.4) c |= NesButtons.Right;
-
-        if (gamepads.Axis(index, GamepadAxis.LeftY) < -0.4) c |= NesButtons.Up;
-        if (gamepads.Axis(index, GamepadAxis.LeftY) > 0.4) c |= NesButtons.Down;
-
-        return c;
-    }
-
-    private NesButtons FilterInput(NesButtons buttons)
-    {
-        if ((buttons & NesButtons.Left) != 0 && (buttons & NesButtons.Right) != 0)
-        {
-            buttons &= ~NesButtons.Left;
-            buttons &= ~NesButtons.Right;
-        }
-
-        if ((buttons & NesButtons.Up) != 0 && (buttons & NesButtons.Down) != 0)
-        {
-            buttons &= ~NesButtons.Up;
-            buttons &= ~NesButtons.Down;
-        }
-
-        return buttons;
     }
 
     private void UpdateCursor(double delta)
