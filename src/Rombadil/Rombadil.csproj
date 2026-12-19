@@ -7,7 +7,7 @@
 
     <ItemGroup>
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
-        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.OpenGL\AlvorKit.Engine.OpenGL.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Vulkan\AlvorKit.Engine.Vulkan.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.UI.Blend\AlvorKit.Engine.UI.Blend.csproj" />
         <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.UI.Generator\AlvorKit.UI.Generator.csproj"
             OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

@@ -16,7 +16,7 @@ else
 }
 
 RootLoop.Run<RootRombadilLoadState>(
-    new GlfwOpenGLHost(),
+    new GlfwVulkanHost(),
     [
         new UiSetup(),
         RombadilControls.CreateEngineShortcutsSetup(),

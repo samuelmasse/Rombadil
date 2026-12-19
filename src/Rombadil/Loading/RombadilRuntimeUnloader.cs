@@ -1,12 +1,12 @@
 namespace Rombadil;
 
 [RombadilLoader]
-public class RombadilRuntimeUnloader(RombadilAudio audio, RombadilBatterySave batterySave, RombadilGl gl)
+public class RombadilRuntimeUnloader(RombadilAudio audio, RombadilBatterySave batterySave, RombadilScreenTexture screenTexture)
 {
     public void Run()
     {
         batterySave.Close();
         audio.Dispose();
-        gl.Dispose();
+        screenTexture.Dispose();
     }
 }

@@ -1,6 +1,6 @@
 # Rombadil
 
-Rombadil is a cycle-accurate NES emulator implemented in C# on AlvorKit (OpenGL, GLFW, miniaudio, and Blend UI).
+Rombadil is a cycle-accurate NES emulator implemented in C# on AlvorKit (Vulkan, GLFW, miniaudio, and Blend UI).
 
 <table>
   <tr>

@@ -3,7 +3,7 @@ var hasWindowConfig = File.Exists(userPaths.WindowConfigPath);
 string? initialRomPath = args.Length > 0 ? args[0] : null;
 
 RootLoop.Run<RootRombadilLoadState>(
-    new GlfwOpenGLHost(),
+    new GlfwVulkanHost(),
     [
         new UiSetup(),
         RombadilControls.CreateEngineShortcutsSetup(),
