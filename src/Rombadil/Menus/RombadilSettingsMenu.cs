@@ -58,11 +58,12 @@ public class RombadilSettingsMenu(
             .InnerSpacingV(12f)
             .OnRefreshF(() =>
             {
+                tab = 0;
+                hint = string.Empty;
                 windowState.RefreshMonitors(true);
-                var target = tab == 0 ? firstAudioRow : firstDisplayRow;
 
-                if (target != default && ui.Focus.IsKeyboardNavigation)
-                    ui.Focus.Focus(target, true);
+                if (audioTabBtn != default && ui.Focus.IsKeyboardNavigation)
+                    ui.Focus.Focus(audioTabBtn, true);
             })
             .OnUpdateF(() =>
             {

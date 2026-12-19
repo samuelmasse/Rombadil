@@ -111,7 +111,14 @@ public class RombadilControlsMenu(
         }
 
         panel.Mutate()
-            .OnRefreshF(() => RebuildRows(true, true))
+            .OnRefreshF(() =>
+            {
+                tabIndex = 0;
+                RebuildRows(true, false);
+
+                if (tabButtons[0] != default && ui.Focus.IsKeyboardNavigation)
+                    ui.Focus.Focus(tabButtons[0], true);
+            })
             .OnUpdateF(() =>
             {
                 if (!controls.IsCapturingRebind)
