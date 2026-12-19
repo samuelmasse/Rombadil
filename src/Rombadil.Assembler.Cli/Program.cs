@@ -105,7 +105,7 @@ static List<AssemblerSegment> DefaultSegments()
 
 namespace Rombadil
 {
-    class SegmentEntry
+    record SegmentEntry
     {
         public int MemoryStart { get; set; }
         public int FileSize { get; set; }

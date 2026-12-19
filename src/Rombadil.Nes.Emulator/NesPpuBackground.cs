@@ -5,6 +5,9 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
     private const byte CtrlVramIncrement = 0x04;
     private const byte CtrlBgPatternTable = 0x10;
 
+    private readonly bool tracksPpuAddress = mapper.TracksPpuAddress;
+    private readonly bool hasCustomBgFetch = mapper.HasCustomBgFetch;
+
     private ushort v;
     private ushort t;
     private byte fineX;
@@ -23,6 +26,7 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
     private bool attributeHighLatch;
 
     public ushort Address => v;
+    public int FineX => fineX;
 
     public void Reset()
     {
@@ -72,15 +76,65 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
             CopyVerticalFromT();
     }
 
-    public (int pixel, int palette) SamplePixel()
+    public void StepActiveCycle(int cycle, byte ctrl, long ppuCycle)
     {
-        int bit = 15 - fineX;
-        int pixel = ((bgPatternHighShift >> bit) & 1) << 1
-                    | ((bgPatternLowShift >> bit) & 1);
-        int attrBit = 7 - fineX;
-        int palette = ((attributeHighShift >> attrBit) & 1) << 1
-                    | ((attributeLowShift >> attrBit) & 1);
-        return (pixel, palette);
+        ShiftRegisters();
+
+        switch ((cycle - 1) & 7)
+        {
+            case 0: FetchNametableByte(ppuCycle); break;
+            case 2: FetchAttributeByte(ppuCycle); break;
+            case 4: FetchPatternLow(ctrl, ppuCycle); break;
+            case 6: FetchPatternHigh(ctrl, ppuCycle); break;
+            case 7: ReloadShifters(); IncrementCoarseX(); break;
+        }
+
+        if (cycle == 256)
+            IncrementY();
+    }
+
+    public void SampleTile8(int fineX, out int pLo, out int pHi, out int aLo, out int aHi)
+    {
+        int shift = 8 - fineX;
+        pLo = (bgPatternLowShift >> shift) & 0xFF;
+        pHi = (bgPatternHighShift >> shift) & 0xFF;
+        aLo = (((attributeLowShift << 8) | (attributeLowLatch ? 0xFF : 0x00)) >> shift) & 0xFF;
+        aHi = (((attributeHighShift << 8) | (attributeHighLatch ? 0xFF : 0x00)) >> shift) & 0xFF;
+    }
+
+    public void StepTile8(int startCycle, byte ctrl, long ppuCycle, bool tracksScanline, int scanline)
+    {
+        FetchNametableByte(ppuCycle);
+        FetchAttributeByte(ppuCycle + 2);
+
+        if (startCycle == 1 && tracksScanline)
+            mapper.NotifyScanline(scanline);
+
+        FetchPatternLow(ctrl, ppuCycle + 4);
+        FetchPatternHigh(ctrl, ppuCycle + 6);
+        AdvanceTileShifters();
+
+        if (startCycle == 249)
+            IncrementY();
+    }
+
+    public void StepPrefetchTile8(byte ctrl, long ppuCycle)
+    {
+        FetchNametableByte(ppuCycle);
+        FetchAttributeByte(ppuCycle + 2);
+        FetchPatternLow(ctrl, ppuCycle + 4);
+        FetchPatternHigh(ctrl, ppuCycle + 6);
+        AdvanceTileShifters();
+    }
+
+    public int SamplePixelPacked(int bgBit, int attrBit)
+    {
+        int pixel = (((bgPatternHighShift >> bgBit) & 1) << 1) | ((bgPatternLowShift >> bgBit) & 1);
+        if (pixel == 0)
+            return 0;
+
+        int palette = (((attributeHighShift >> attrBit) & 1) << 1) | ((attributeLowShift >> attrBit) & 1);
+        return (palette << 2) | pixel;
     }
 
     public void WriteCtrlNametable(byte value) => t = (ushort)((t & 0xF3FF) | ((value & 0x03) << 10));
@@ -153,19 +207,18 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
     private void FetchNametableByte(long ppuCycle)
     {
         lastNtAddr = (ushort)(0x2000 | (v & 0x0FFF));
-        mapper.NotifyPpuAddress(lastNtAddr, ppuCycle);
-        nametableLatch = memory.Read(lastNtAddr);
+        if (tracksPpuAddress)
+            mapper.NotifyPpuAddress(lastNtAddr, ppuCycle);
+        nametableLatch = memory.ReadNametable(lastNtAddr);
     }
 
     private void FetchAttributeByte(long ppuCycle)
     {
-        ushort addr = (ushort)(
-            0x23C0
-            | (v & 0x0C00)
-            | ((v >> 4) & 0x38)
-            | ((v >> 2) & 0x07));
-        mapper.NotifyPpuAddress(addr, ppuCycle);
-        attributeLatch = mapper.ReadBgAttribute(lastNtAddr, memory.Read(addr));
+        ushort addr = (ushort)(0x23C0 | (v & 0x0C00) | ((v >> 4) & 0x38) | ((v >> 2) & 0x07));
+        if (tracksPpuAddress)
+            mapper.NotifyPpuAddress(addr, ppuCycle);
+        byte raw = memory.ReadNametable(addr);
+        attributeLatch = hasCustomBgFetch ? mapper.ReadBgAttribute(lastNtAddr, raw) : raw;
     }
 
     private void FetchPatternLow(byte ctrl, long ppuCycle)
@@ -173,8 +226,9 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         int patternTable = (ctrl & CtrlBgPatternTable) != 0 ? 0x1000 : 0;
         int fineY = (v >> 12) & 7;
         ushort addr = (ushort)(patternTable + nametableLatch * 16 + fineY);
-        mapper.NotifyPpuAddress(addr, ppuCycle);
-        bgPatternLowLatch = mapper.ReadChrBg(addr, lastNtAddr);
+        if (tracksPpuAddress)
+            mapper.NotifyPpuAddress(addr, ppuCycle);
+        bgPatternLowLatch = hasCustomBgFetch ? mapper.ReadChrBg(addr, lastNtAddr) : mapper.ReadChr(addr);
     }
 
     private void FetchPatternHigh(byte ctrl, long ppuCycle)
@@ -182,8 +236,9 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         int patternTable = (ctrl & CtrlBgPatternTable) != 0 ? 0x1000 : 0;
         int fineY = (v >> 12) & 7;
         ushort addr = (ushort)(patternTable + nametableLatch * 16 + fineY + 8);
-        mapper.NotifyPpuAddress(addr, ppuCycle);
-        bgPatternHighLatch = mapper.ReadChrBg(addr, lastNtAddr);
+        if (tracksPpuAddress)
+            mapper.NotifyPpuAddress(addr, ppuCycle);
+        bgPatternHighLatch = hasCustomBgFetch ? mapper.ReadChrBg(addr, lastNtAddr) : mapper.ReadChr(addr);
     }
 
     private void ShiftRegisters()
@@ -192,6 +247,16 @@ public class NesPpuBackground(NesPpuMemory memory, NesMapper mapper)
         bgPatternHighShift <<= 1;
         attributeLowShift = (byte)((attributeLowShift << 1) | (attributeLowLatch ? 1 : 0));
         attributeHighShift = (byte)((attributeHighShift << 1) | (attributeHighLatch ? 1 : 0));
+    }
+
+    private void AdvanceTileShifters()
+    {
+        bgPatternLowShift = (ushort)(bgPatternLowShift << 8);
+        bgPatternHighShift = (ushort)(bgPatternHighShift << 8);
+        attributeLowShift = attributeLowLatch ? (byte)0xFF : (byte)0x00;
+        attributeHighShift = attributeHighLatch ? (byte)0xFF : (byte)0x00;
+        ReloadShifters();
+        IncrementCoarseX();
     }
 
     private void ReloadShifters()

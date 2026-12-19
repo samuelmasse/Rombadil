@@ -181,12 +181,12 @@ public class RombadilSettingsMenu(
                     "Show FPS, frame timing, and mapper info.",
                     () =>
                     {
-                        var idx = Array.IndexOf(PerfModes, perf.Mode);
+                        var idx = PerfModes.AsSpan().IndexOf(perf.Mode);
                         return idx >= 0 ? PerfNames[idx] : "Off";
                     },
                     delta =>
                     {
-                        var idx = Math.Max(0, Array.IndexOf(PerfModes, perf.Mode));
+                        var idx = Math.Max(0, PerfModes.AsSpan().IndexOf(perf.Mode));
                         perf.Mode = PerfModes[(idx + delta + PerfModes.Length) % PerfModes.Length];
                     },
                     SetHint);

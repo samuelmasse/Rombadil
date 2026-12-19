@@ -5,10 +5,14 @@ public class NesPpuMemory(NesMapper mapper)
     private readonly byte[] vram = new byte[0x1000];
     private readonly byte[] palette = new byte[32];
 
+    internal byte[] PaletteRam => palette;
+
+    public byte ReadNametable(ushort addr) => mapper.ReadNametable(vram, addr);
+
     public void Reset()
     {
-        Array.Clear(vram);
-        Array.Clear(palette);
+        vram.AsSpan().Clear();
+        palette.AsSpan().Clear();
     }
 
     public byte Read(ushort addr)
@@ -53,18 +57,18 @@ public class NesPpuMemory(NesMapper mapper)
 
     public byte ReadPalette(ushort addr)
     {
-        addr = (ushort)(0x3F00 + (addr % 32));
-        if ((addr & 0x13) == 0x10)
-            addr = (ushort)(addr & 0xFFEF);
-        return palette[addr - 0x3F00];
+        int index = addr & 0x1F;
+        if ((index & 0x13) == 0x10)
+            index &= 0x0F;
+        return palette[index];
     }
 
     public void WritePalette(ushort addr, byte value)
     {
-        addr = (ushort)(0x3F00 + (addr % 32));
-        if ((addr & 0x13) == 0x10)
-            addr = (ushort)(addr & 0xFFEF);
-        palette[addr - 0x3F00] = value;
+        int index = addr & 0x1F;
+        if ((index & 0x13) == 0x10)
+            index &= 0x0F;
+        palette[index] = value;
     }
 
     public void SaveState(BinaryWriter writer)

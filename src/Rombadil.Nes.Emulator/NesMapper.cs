@@ -18,6 +18,14 @@ public class NesMapper
     }
 
     public virtual bool PendingIrq => irqPending;
+    public virtual bool TracksPpuAddress => false;
+    public virtual bool TracksScanline => false;
+    public virtual bool HasExpansionAudio => false;
+    public virtual bool NeedsCpuCycleStep => false;
+    public virtual bool HasCustomBgFetch => false;
+    public virtual bool HasPpuIrqEnabled => false;
+    public virtual bool CanRaisePpuIrqImmediately => false;
+    public virtual bool NeedsReadPrgSync => false;
     public int BatterySaveSize => batteryRam.Length;
     public bool BatterySaveDirty => batteryRam.Dirty;
 
@@ -74,6 +82,12 @@ public class NesMapper
 
     protected virtual void SaveMapperState(BinaryWriter writer) { }
     protected virtual void LoadMapperState(BinaryReader reader) { }
+
+    private protected static int ComputePow2Mask(int length) =>
+        length > 0 && BitOperations.IsPow2(length) ? length - 1 : -1;
+
+    private protected static int WrapIndex(int value, int length, int pow2Mask) =>
+        pow2Mask >= 0 ? value & pow2Mask : value % length;
 
     private protected int PrgRamLength => prgRam.Length;
     private protected byte ReadPrgRamOffset(int offset) => prgRam.Read(offset);

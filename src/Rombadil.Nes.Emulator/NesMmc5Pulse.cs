@@ -2,13 +2,7 @@ namespace Rombadil;
 
 public class NesMmc5Pulse
 {
-    private static readonly byte[][] dutyTable =
-    [
-        [0, 1, 0, 0, 0, 0, 0, 0],
-        [0, 1, 1, 0, 0, 0, 0, 0],
-        [0, 1, 1, 1, 1, 0, 0, 0],
-        [1, 0, 0, 1, 1, 1, 1, 1],
-    ];
+    private static readonly byte[] dutyMasks = [0b0000_0010, 0b0000_0110, 0b0001_1110, 0b1111_1001];
 
     private int length;
     private bool enabled;
@@ -123,13 +117,14 @@ public class NesMmc5Pulse
         else timerCounter--;
     }
 
-    public float Sample()
+    public float Sample() => SampleInt();
+
+    internal int SampleInt()
     {
-        if (length == 0)
+        if (length == 0 || ((dutyMasks[duty] >> dutyStep) & 1) == 0)
             return 0;
 
-        int vol = constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
-        return dutyTable[duty][dutyStep] != 0 ? vol : 0;
+        return constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
     }
 
     public void SaveState(BinaryWriter writer)

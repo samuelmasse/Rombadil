@@ -213,7 +213,9 @@ rootCommand.SetAction(parseResult =>
         }
     }
 
-    cpu.Reset(pc);
+    if (pc.HasValue)
+        cpu.Reset(pc.Value);
+    else cpu.Reset();
 
     CpuOpcode code;
     do

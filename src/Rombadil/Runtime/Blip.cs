@@ -77,7 +77,7 @@ public class Blip
         offset = factor / 2;
         avail = 0;
         integrator = 0;
-        Array.Clear(buffer, 0, buffer.Length);
+        buffer.AsSpan().Clear();
     }
 
     public void EndFrame(uint t)
@@ -146,7 +146,7 @@ public class Blip
     {
         int remain = avail + BufExtra - count;
         avail -= count;
-        Array.Copy(buffer, count, buffer, 0, remain);
-        Array.Clear(buffer, remain, count);
+        buffer.AsSpan(count, remain).CopyTo(buffer);
+        buffer.AsSpan(remain, count).Clear();
     }
 }

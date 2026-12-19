@@ -17,13 +17,17 @@ public class NesPpuSprite(NesMapper mapper)
     private readonly byte[] spriteAttr = new byte[MaxSpritesPerLine];
     private readonly byte[] spriteX = new byte[MaxSpritesPerLine];
     private readonly ushort[] spritePatternAddr = new ushort[MaxSpritesPerLine];
+    private readonly byte[] spriteLine = new byte[NesPpu.ScreenWidth];
 
     private int spriteCountForNextLine;
     private bool spriteZeroOnNextLine;
     private int spriteCount;
     private bool spriteZeroOnLine;
+    private int pendingDots;
 
     public bool SpriteZeroOnLine => spriteZeroOnLine;
+    public bool HasSprites => spriteCount > 0;
+    internal byte[] SpriteLine => spriteLine;
 
     public ushort GetPatternAddress(int slot) => spritePatternAddr[slot];
 
@@ -36,20 +40,18 @@ public class NesPpuSprite(NesMapper mapper)
         spriteCount = 0;
         spriteZeroOnNextLine = false;
         spriteZeroOnLine = false;
-        Array.Clear(oam);
-        Array.Clear(secondaryOam);
-        Array.Clear(spriteShiftLo);
-        Array.Clear(spriteShiftHi);
-        Array.Clear(spriteAttr);
+        pendingDots = 0;
+        oam.AsSpan().Clear();
+        secondaryOam.AsSpan().Clear();
+        spriteShiftLo.AsSpan().Clear();
+        spriteShiftHi.AsSpan().Clear();
+        spriteAttr.AsSpan().Clear();
         spriteX.AsSpan().Clear();
         spritePatternAddr.AsSpan().Clear();
+        spriteLine.AsSpan().Clear();
     }
 
-    public void ClearSecondaryOam()
-    {
-        for (int i = 0; i < secondaryOam.Length; i++)
-            secondaryOam[i] = 0xFF;
-    }
+    public void ClearSecondaryOam() => secondaryOam.AsSpan().Fill(0xFF);
 
     public bool EvaluateForNextLine(int targetLine, byte ctrl)
     {
@@ -132,24 +134,18 @@ public class NesPpuSprite(NesMapper mapper)
 
         spriteCount = spriteCountForNextLine;
         spriteZeroOnLine = spriteZeroOnNextLine;
+        pendingDots = 0;
+        RebuildSpriteLine(0);
     }
 
-    public void TickShifters()
-    {
-        for (int i = 0; i < spriteCount; i++)
-        {
-            if (spriteX[i] > 0)
-                spriteX[i]--;
-            else
-            {
-                spriteShiftLo[i] <<= 1;
-                spriteShiftHi[i] <<= 1;
-            }
-        }
-    }
+    public void AdvanceDots(int count) => pendingDots += count;
+
+    public void TickShifters() => pendingDots++;
 
     public (int pixel, int palette, bool behindBg, int slot) SamplePixel()
     {
+        FlushPendingDots();
+
         for (int i = 0; i < spriteCount; i++)
         {
             if (spriteX[i] != 0)
@@ -167,6 +163,72 @@ public class NesPpuSprite(NesMapper mapper)
         }
 
         return (0, 0, false, -1);
+    }
+
+    private void RebuildSpriteLine(int startX)
+    {
+        spriteLine.AsSpan().Clear();
+
+        for (int slot = spriteCount - 1; slot >= 0; slot--)
+        {
+            int x0 = startX + spriteX[slot];
+            if (x0 >= NesPpu.ScreenWidth)
+                continue;
+
+            byte lo = spriteShiftLo[slot];
+            byte hi = spriteShiftHi[slot];
+            if ((lo | hi) == 0)
+                continue;
+
+            byte attr = spriteAttr[slot];
+            byte meta = (byte)(((attr & SpriteAttrPaletteMask) << 2)
+                | ((attr & SpriteAttrBehindBg) != 0 ? 0x10 : 0)
+                | (slot == 0 && spriteZeroOnLine ? 0x20 : 0));
+            int end = Math.Min(NesPpu.ScreenWidth, x0 + 8);
+
+            for (int x = x0; x < end; x++)
+            {
+                int px = ((hi >> 7) << 1) | (lo >> 7);
+                if (px != 0)
+                    spriteLine[x] = (byte)(px | meta);
+
+                lo <<= 1;
+                hi <<= 1;
+            }
+        }
+    }
+
+    private void FlushPendingDots()
+    {
+        int d = pendingDots;
+        if (d == 0)
+            return;
+
+        pendingDots = 0;
+
+        for (int i = 0; i < spriteCount; i++)
+        {
+            int x = spriteX[i];
+
+            if (d <= x)
+                spriteX[i] = (byte)(x - d);
+            else
+            {
+                int shift = d - x;
+                spriteX[i] = 0;
+
+                if (shift >= 8)
+                {
+                    spriteShiftLo[i] = 0;
+                    spriteShiftHi[i] = 0;
+                }
+                else
+                {
+                    spriteShiftLo[i] <<= shift;
+                    spriteShiftHi[i] <<= shift;
+                }
+            }
+        }
     }
 
     private static ushort ComputePatternAddress(byte tileIndex, int row, int spriteHeight, byte ctrl)
@@ -193,6 +255,7 @@ public class NesPpuSprite(NesMapper mapper)
 
     public void SaveState(BinaryWriter writer)
     {
+        FlushPendingDots();
         writer.Write(oam);
         writer.Write(secondaryOam);
         writer.Write(spriteShiftLo);
@@ -209,7 +272,7 @@ public class NesPpuSprite(NesMapper mapper)
         writer.Write(spriteZeroOnLine);
     }
 
-    public void LoadState(BinaryReader reader)
+    public void LoadState(BinaryReader reader, int scanline, int cycle)
     {
         reader.ReadExactly(oam);
         reader.ReadExactly(secondaryOam);
@@ -225,5 +288,8 @@ public class NesPpuSprite(NesMapper mapper)
         spriteZeroOnNextLine = reader.ReadBoolean();
         spriteCount = reader.ReadInt32();
         spriteZeroOnLine = reader.ReadBoolean();
+        pendingDots = 0;
+        int startX = scanline < NesPpu.ScreenHeight && cycle >= 1 && cycle <= NesPpu.ScreenWidth ? cycle - 1 : 0;
+        RebuildSpriteLine(startX);
     }
 }

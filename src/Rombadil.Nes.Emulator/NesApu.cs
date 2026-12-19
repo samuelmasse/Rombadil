@@ -7,6 +7,7 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
     private readonly int step3 = region == NesRegion.Pal ? 12471 : 11187;
     private readonly int step4 = region == NesRegion.Pal ? 16628 : 14915;
     private readonly int step5 = region == NesRegion.Pal ? 20783 : 18641;
+    private readonly bool hasExpansionAudio = mapper.HasExpansionAudio;
 
     private NesApuPulse pulse1 = new(false);
     private NesApuPulse pulse2 = new(true);
@@ -22,6 +23,7 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
     private int frameCycle;
     private int frameIrqAssertCycles;
     private long cycles;
+    private NesApuMixer mixer = NesApuMixer.Create();
 
     public long Cycles => cycles;
     public bool PendingIrq => pinFrameIrq || dmc.IrqFlag;
@@ -39,6 +41,7 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
         frameIrqInhibit = false;
         frameIrqAssertCycles = 0;
         frameCycle = 1;
+        mixer.Reset();
 
         pulse1 = new(false);
         pulse2 = new(true);
@@ -87,18 +90,51 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
 
     private bool IsAtLengthClockCycle()
     {
-        if ((cycles % 2) != 1)
+        if ((cycles & 1) != 1)
             return false;
 
         int frame = frameFiveStep ? step5 : step4;
         return frameCycle == step2 || frameCycle == frame + 1;
     }
 
+    public void StepTo(long targetCycles)
+    {
+        while (cycles < targetCycles)
+        {
+            if (TryFastSkip(targetCycles))
+                continue;
+
+            Step();
+        }
+    }
+
+    public long NextCpuEventCycle(bool irqMasked)
+    {
+        if (mapper.NeedsCpuCycleStep || mapper.NeedsReadPrgSync)
+            return cycles + 1;
+
+        if (!irqMasked && (frameIrqAssertCycles > 0 || pinFrameIrq || pinFrameIrqNext || frameIrq || dmc.IrqFlag))
+            return cycles + 1;
+
+        long nextDmc = dmc.SampleRemaining > 0
+            ? cycles + Math.Max(1, dmc.Timer) + (long)dmc.BitCounter * dmc.CurrentRate
+            : long.MaxValue;
+
+        if (irqMasked || frameFiveStep || frameIrqInhibit)
+            return nextDmc;
+
+        long nextFrame = frameCycle <= step4
+            ? cycles + Math.Max(1, (step4 - frameCycle) * 2 - 1)
+            : cycles + 1;
+
+        return Math.Min(nextDmc, nextFrame);
+    }
+
     public void Step()
     {
         int frame = frameFiveStep ? step5 : step4;
 
-        if (cycles % 2 == 0)
+        if ((cycles & 1) == 0)
         {
             if (frameCycle == frame)
                 frameIrqAssertCycles = 3;
@@ -136,8 +172,12 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
 
         triangle.Step();
         dmc.Step();
-        mapper.StepAudio();
-        mapper.StepCpuCycle();
+
+        if (hasExpansionAudio)
+            mapper.StepAudio();
+
+        if (mapper.NeedsCpuCycleStep)
+            mapper.StepCpuCycle();
 
         pulse1.EndOfCycle();
         pulse2.EndOfCycle();
@@ -149,27 +189,76 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
         cycles++;
     }
 
-    private int Sample()
+    private bool TryFastSkip(long targetCycles)
     {
-        float p1 = pulse1.Sample();
-        float p2 = pulse2.Sample();
-        float tri = triangle.Sample();
-        float noi = noise.Sample();
-        float dm = dmc.Sample();
+        if (hasExpansionAudio
+            || mapper.NeedsCpuCycleStep
+            || frameIrqAssertCycles != 0
+            || pinFrameIrq != frameIrq
+            || pinFrameIrqNext != frameIrq
+            || pulse1.HasPendingFlags
+            || pulse2.HasPendingFlags)
+            return false;
 
-        float pulseMix = p1 + p2;
-        float pulseOut = pulseMix == 0
-            ? 0
-            : 95.88f / ((8128f / pulseMix) + 100f);
+        int maxSkip = (int)Math.Min(targetCycles - cycles, int.MaxValue);
+        int maxTri = triangle.TimerCounter;
+        if (maxTri < maxSkip) maxSkip = maxTri;
 
-        float tndMix = tri / 8227f + noi / 12241f + dm / 22638f;
-        float tndOut = tndMix == 0
-            ? 0
-            : 159.79f / ((1f / tndMix) + 100f);
+        int maxDmc = dmc.Timer - 1;
+        if (maxDmc < maxSkip) maxSkip = maxDmc;
 
-        float output = pulseOut + tndOut + mapper.SampleAudio();
-        return (int)(Math.Clamp(output, 0f, 1f) * short.MaxValue);
+        int maxOdd = Math.Min(pulse1.TimerCounter, Math.Min(pulse2.TimerCounter, noise.TimerCounter));
+        int maxOddCycles = (maxOdd << 1) + ((cycles & 1) == 0 ? 1 : 0);
+        if (maxOddCycles < maxSkip) maxSkip = maxOddCycles;
+
+        int frame = frameFiveStep ? step5 : step4;
+        int maxEven = ComputeSafeFrameEvenSteps(frame);
+        int maxFrameCycles = maxEven > 0 ? (maxEven << 1) - 1 : 0;
+        if (maxFrameCycles < maxSkip) maxSkip = maxFrameCycles;
+
+        if (maxSkip < 1)
+            return false;
+
+        int oddSteps = (int)(((cycles + maxSkip) >> 1) - (cycles >> 1));
+        int evenSteps = maxSkip - oddSteps;
+
+        triangle.SkipTimer(maxSkip);
+        dmc.SkipTimer(maxSkip);
+
+        if (oddSteps > 0)
+        {
+            pulse1.SkipTimer(oddSteps);
+            pulse2.SkipTimer(oddSteps);
+            noise.SkipTimer(oddSteps);
+        }
+
+        frameCycle += evenSteps;
+        int sample = Sample();
+        int oldCount = samples.Count;
+        CollectionsMarshal.SetCount(samples, oldCount + maxSkip);
+        CollectionsMarshal.AsSpan(samples).Slice(oldCount, maxSkip).Fill(sample);
+        cycles += maxSkip;
+        return true;
     }
+
+    private int ComputeSafeFrameEvenSteps(int frame)
+    {
+        int fc = frameCycle;
+        if (fc < step1) return step1 - 1 - fc;
+        if (fc > step1 && fc < step2) return step2 - 1 - fc;
+        if (fc > step2 && fc < step3) return step3 - 1 - fc;
+        if (fc > step3 && fc < frame) return frame - 1 - fc;
+        return 0;
+    }
+
+    private int Sample() => mixer.Mix(
+        pulse1.SampleInt(),
+        pulse2.SampleInt(),
+        triangle.SampleInt(),
+        noise.SampleInt(),
+        dmc.SampleInt(),
+        hasExpansionAudio,
+        mapper);
 
     private void SetFrameInterruptIfRequired()
     {
@@ -209,7 +298,6 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
         pulse2.ClockLength();
         triangle.ClockLength();
         noise.ClockLength();
-
         pulse1.ClockSweep();
         pulse2.ClockSweep();
     }
@@ -254,6 +342,7 @@ public class NesApu(NesMapper mapper, List<int> samples, NesRegion region)
         triangle.LoadState(reader);
         noise.LoadState(reader);
         dmc.LoadState(reader);
+        mixer.Reset();
         samples.Clear();
     }
 }

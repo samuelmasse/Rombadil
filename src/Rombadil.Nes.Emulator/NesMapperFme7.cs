@@ -101,6 +101,9 @@ public class NesMapperFme7 : NesMapper
             irqPending = true;
     }
 
+    public override bool HasExpansionAudio => true;
+    public override bool NeedsCpuCycleStep => s.IrqCounterEnable;
+
     public override void ResetAudio() => audio.Reset();
     public override void StepAudio() => audio.Step();
     public override float SampleAudio() => audio.Sample();

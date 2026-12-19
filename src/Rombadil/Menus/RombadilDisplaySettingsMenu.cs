@@ -87,7 +87,7 @@ public class RombadilDisplaySettingsMenu(
 
     private void StepForegroundFps(int delta)
     {
-        var idx = Array.IndexOf(ForegroundFpsStops, screen.MaxFps);
+        var idx = ForegroundFpsStops.AsSpan().IndexOf(screen.MaxFps);
         var next = idx < 0
             ? (delta > 0 ? 1 : 0)
             : (idx + delta + ForegroundFpsStops.Length) % ForegroundFpsStops.Length;
@@ -98,7 +98,7 @@ public class RombadilDisplaySettingsMenu(
 
     private void StepBackgroundFps(int delta)
     {
-        var idx = Array.IndexOf(BackgroundFpsStops, screen.BackgroundMaxFps);
+        var idx = BackgroundFpsStops.AsSpan().IndexOf(screen.BackgroundMaxFps);
         var next = idx < 0
             ? (delta > 0 ? 1 : 0)
             : (idx + delta + BackgroundFpsStops.Length) % BackgroundFpsStops.Length;

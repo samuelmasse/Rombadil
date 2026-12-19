@@ -3,6 +3,18 @@ namespace Rombadil;
 /// <summary>Safe filesystem enumeration helpers for ROM library folders.</summary>
 public static class RombadilLibraryFs
 {
+    private static readonly EnumerationOptions VisibleEntries = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+    };
+
+    private static readonly EnumerationOptions AnyFiles = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.System,
+    };
+
     public static bool IsRomFile(string path)
     {
         var ext = Path.GetExtension(path);
@@ -81,22 +93,15 @@ public static class RombadilLibraryFs
         if (!Directory.Exists(folder))
             return 0;
 
-        try
-        {
-            var count = 0;
+        var count = 0;
 
-            foreach (var file in Directory.EnumerateFiles(folder))
-            {
-                if (IsRomFile(file))
-                    count++;
-            }
-
-            return count;
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        foreach (var file in Directory.EnumerateFiles(folder, "*", AnyFiles))
         {
-            return 0;
+            if (IsRomFile(file))
+                count++;
         }
+
+        return count;
     }
 
     public static void ListDirectory(string folder, bool includeRoms, List<RombadilLibraryEntry> destination)
@@ -109,26 +114,16 @@ public static class RombadilLibraryFs
         var dirs = new List<string>();
         var files = new List<string>();
 
-        try
-        {
-            foreach (var dir in Directory.EnumerateDirectories(folder))
-            {
-                if (!IsHiddenOrSystem(dir))
-                    dirs.Add(dir);
-            }
+        foreach (var dir in Directory.EnumerateDirectories(folder, "*", VisibleEntries))
+            dirs.Add(dir);
 
-            if (includeRoms)
-            {
-                foreach (var file in Directory.EnumerateFiles(folder))
-                {
-                    if (IsRomFile(file))
-                        files.Add(file);
-                }
-            }
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        if (includeRoms)
         {
-            // Keep any already-collected entries cleanly.
+            foreach (var file in Directory.EnumerateFiles(folder, "*", AnyFiles))
+            {
+                if (IsRomFile(file))
+                    files.Add(file);
+            }
         }
 
         dirs.Sort(StringComparer.OrdinalIgnoreCase);
@@ -186,22 +181,15 @@ public static class RombadilLibraryFs
             TryAdd("Home Folder", user);
         }
 
-        try
+        foreach (var drive in DriveInfo.GetDrives())
         {
-            foreach (var drive in DriveInfo.GetDrives())
-            {
-                if (!drive.IsReady)
-                    continue;
+            if (!drive.IsReady)
+                continue;
 
-                string label = string.IsNullOrWhiteSpace(drive.VolumeLabel)
-                    ? drive.Name
-                    : $"{drive.Name}  ({drive.VolumeLabel})";
-                TryAdd(label, drive.RootDirectory.FullName);
-            }
-        }
-        catch (IOException)
-        {
-            // Ignore unreadable drive metadata.
+            string label = string.IsNullOrWhiteSpace(drive.VolumeLabel)
+                ? drive.Name
+                : $"{drive.Name}  ({drive.VolumeLabel})";
+            TryAdd(label, drive.RootDirectory.FullName);
         }
     }
 
@@ -209,17 +197,4 @@ public static class RombadilLibraryFs
 
     public static string OpenFileManagerLabel() =>
         OperatingSystem.IsWindows() ? "Open File Explorer" : OperatingSystem.IsMacOS() ? "Open Finder" : "Open Files";
-
-    private static bool IsHiddenOrSystem(string path)
-    {
-        try
-        {
-            var attrs = File.GetAttributes(path);
-            return (attrs & (FileAttributes.Hidden | FileAttributes.System)) != 0;
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            return true;
-        }
-    }
 }

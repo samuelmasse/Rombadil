@@ -104,6 +104,8 @@ public class NesMapperVrc2Vrc4 : NesMapper
     public override byte ReadPrgRam(ushort addr) =>
         ramEnable ? ReadPrgRamOffset((addr - 0x6000) & 0x1FFF) : (byte)0;
 
+    public override bool NeedsCpuCycleStep => irqEnable;
+
     public override void StepCpuCycle()
     {
         if (!irqEnable)

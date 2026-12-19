@@ -67,12 +67,25 @@ public static class NesPpuPalette
     private static readonly byte[] grayscaleRgb = BuildGrayscale(compositeBase);
     public static readonly byte[] Rgb = BuildWithEmphasis(compositeBase);
 
+    private static readonly uint[] smoothRgba = BuildRgba(smoothRgb);
+    private static readonly uint[] sharpRgba = BuildRgba(sharpRgb);
+    private static readonly uint[] grayscaleRgba = BuildRgba(grayscaleRgb);
+    public static readonly uint[] Rgba = BuildRgba(Rgb);
+
     public static byte[] GetRgb(NesPalettePreset preset) => preset switch
     {
         NesPalettePreset.Smooth => smoothRgb,
         NesPalettePreset.Sharp => sharpRgb,
         NesPalettePreset.Grayscale => grayscaleRgb,
         _ => Rgb,
+    };
+
+    public static uint[] GetRgba(NesPalettePreset preset) => preset switch
+    {
+        NesPalettePreset.Smooth => smoothRgba,
+        NesPalettePreset.Sharp => sharpRgba,
+        NesPalettePreset.Grayscale => grayscaleRgba,
+        _ => Rgba,
     };
 
     private static byte[] BuildGrayscale(ReadOnlySpan<(byte R, byte G, byte B)> source)
@@ -133,5 +146,23 @@ public static class NesPpuPalette
         }
 
         return rgb;
+    }
+
+    private static uint[] BuildRgba(byte[] rgb)
+    {
+        var rgba = new uint[8 * 64];
+        Span<byte> px = stackalloc byte[4];
+        px[3] = 0xFF;
+
+        for (int i = 0; i < rgba.Length; i++)
+        {
+            int src = i * 3;
+            px[0] = rgb[src + 0];
+            px[1] = rgb[src + 1];
+            px[2] = rgb[src + 2];
+            rgba[i] = MemoryMarshal.Read<uint>(px);
+        }
+
+        return rgba;
     }
 }

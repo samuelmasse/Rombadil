@@ -67,14 +67,16 @@ public class NesEmulator
         long target = state.Cycles + cycles;
 
         while (state.Cycles < target)
-            StepCpuInstruction();
+            StepBatch(target);
 
+        SyncAll();
         return state.Cycles - target;
     }
 
     public void StepFrame()
     {
-        while (!StepCpuInstruction()) { }
+        while (!StepBatch(long.MaxValue)) { }
+        SyncAll();
     }
 
     public byte PeekCpuMemory(ushort addr) => bus.Peek(addr);
@@ -86,6 +88,7 @@ public class NesEmulator
 
     public byte[] SaveState()
     {
+        SyncAll();
         byte[] payload = SerializePayload();
         byte[] payloadHash = SHA256.HashData(payload);
         var result = new byte[StateHeaderBytes + payload.Length];
@@ -199,18 +202,47 @@ public class NesEmulator
         mapper.LoadState(reader);
     }
 
-    private bool StepCpuInstruction()
+    private void SyncAll()
     {
-        bool frameCompleted = false;
-
-        cpu.Step();
-        state.Cycles += apu.ConsumeDmcStallCycles();
-
         while (apu.Cycles < state.Cycles)
         {
-            apu.Step();
+            apu.StepTo(state.Cycles);
             state.Cycles += apu.ConsumeDmcStallCycles();
         }
+
+        if (ppu.Cycles < state.Cycles * 3)
+            ppu.StepTo(state.Cycles * 3);
+    }
+
+    private bool StepBatch(long maxCycles)
+    {
+        bool irqMasked = state.Interrupt;
+        long ppuHorizonCycles = (ppu.NextEventPpuCycle() + 2) / 3;
+        long apuHorizonCycles = apu.NextCpuEventCycle(irqMasked);
+        long horizon = Math.Min(maxCycles, Math.Min(ppuHorizonCycles, apuHorizonCycles));
+        bus.SyncHorizon = horizon;
+
+        do
+        {
+            bus.PpuSyncBaseCycles = state.Cycles;
+            cpu.Step();
+        }
+        while (state.Cycles < bus.SyncHorizon && state.Interrupt == irqMasked);
+
+        state.Cycles += apu.ConsumeDmcStallCycles();
+
+        if (state.Cycles >= apuHorizonCycles || bus.SyncHorizon == 0 || !state.Interrupt)
+        {
+            while (apu.Cycles < state.Cycles)
+            {
+                apu.StepTo(state.Cycles);
+                state.Cycles += apu.ConsumeDmcStallCycles();
+            }
+        }
+
+        long preStepPpuTarget = bus.PpuSyncBaseCycles * 3;
+        if (ppu.Cycles < preStepPpuTarget)
+            ppu.StepTo(preStepPpuTarget);
 
         if (ppu.PendingNmi)
         {
@@ -227,10 +259,11 @@ public class NesEmulator
         if (apu.PendingIrq)
             cpu.Irq();
 
-        while (ppu.Cycles < state.Cycles * 3)
-            frameCompleted |= ppu.Step();
+        long postStepPpuTarget = state.Cycles * 3;
+        if (postStepPpuTarget >= ppu.NextEventPpuCycle() || bus.SyncHorizon == 0 || ppu.PendingNmi || mapper.PendingIrq)
+            ppu.StepTo(postStepPpuTarget);
 
-        return frameCompleted;
+        return ppu.ConsumeFrameCompleted();
     }
 
     private static NesMapper CreateMapper(Memory<byte> rom, NesRomHeader header)

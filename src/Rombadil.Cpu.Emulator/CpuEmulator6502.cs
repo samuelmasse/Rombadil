@@ -2,9 +2,13 @@ namespace Rombadil;
 
 public class CpuEmulator6502(CpuEmulatorState state, CpuEmulatorBus bus)
 {
-    public void Reset(ushort? pc = null)
+    private static readonly OpcodeEntry[] opcodeTable = BuildOpcodeTable();
+
+    public void Reset() => Reset(bus.Word(0xFFFC));
+
+    public void Reset(ushort pc)
     {
-        state.PC = pc ?? bus.Word(0xFFFC);
+        state.PC = pc;
 
         state.AC = 0;
         state.X = 0;
@@ -18,19 +22,16 @@ public class CpuEmulator6502(CpuEmulatorState state, CpuEmulatorBus bus)
 
     public void Step()
     {
-        var code = bus[state.PC++];
+        byte code = bus.Read(state.PC++);
+        ref readonly OpcodeEntry entry = ref opcodeTable[code];
 
-        if (CpuOpcodeMap.TryDecodeOpcode((CpuOpcode)code, out var decode))
-        {
-            var (instruction, mode) = decode;
-            Step(instruction, mode);
-        }
-        else if (CpuEmulatorIllegalOpcodeMap.TryDecodeOpcode((CpuEmulatorIllegalOpcode)code, out var illegal))
-        {
-            var (instruction, mode) = illegal;
-            Step(instruction, mode);
-        }
-        else throw new Exception();
+        if (!entry.Valid)
+            throw new Exception();
+
+        if (!entry.Illegal)
+            StepLegal(in entry);
+        else
+            StepIllegal(in entry);
     }
 
     public void Nmi()
@@ -60,12 +61,12 @@ public class CpuEmulator6502(CpuEmulatorState state, CpuEmulatorBus bus)
         state.Cycles += 7;
     }
 
-    private void Step(CpuInstruction instruction, CpuAddressingMode mode)
+    private void StepLegal(in OpcodeEntry entry)
     {
-        var (addr, _) = Step(CpuEmulatorTimings.Get(instruction, mode), mode);
-        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
+        ushort addr = ResolveAddress(in entry, out _);
+        var exec = new CpuEmulatorExecutor(state, bus, new(state, bus), new(state, bus, addr, entry.Mode));
 
-        switch (instruction)
+        switch ((CpuInstruction)entry.Instruction)
         {
             case CpuInstruction.ADC: exec.Adc(); break;
             case CpuInstruction.AND: exec.And(); break;
@@ -126,12 +127,12 @@ public class CpuEmulator6502(CpuEmulatorState state, CpuEmulatorBus bus)
         }
     }
 
-    private void Step(CpuEmulatorIllegalInstruction instruction, CpuAddressingMode mode)
+    private void StepIllegal(in OpcodeEntry entry)
     {
-        var (addr, baseAddr) = Step(CpuEmulatorIllegalTimings.Get(instruction, mode), mode);
-        var exec = new CpuEmulatorIllegalExecutor(state, bus, new(state, bus), new(state, bus, addr, mode));
+        ushort addr = ResolveAddress(in entry, out ushort baseAddr);
+        var exec = new CpuEmulatorIllegalExecutor(state, bus, new(state, bus), new(state, bus, addr, entry.Mode));
 
-        switch (instruction)
+        switch ((CpuEmulatorIllegalInstruction)entry.Instruction)
         {
             case CpuEmulatorIllegalInstruction.NOP: exec.Nop(); break;
             case CpuEmulatorIllegalInstruction.LAX: exec.Lax(); break;
@@ -157,32 +158,124 @@ public class CpuEmulator6502(CpuEmulatorState state, CpuEmulatorBus bus)
         }
     }
 
-    private (ushort addr, ushort baseAddr) Step((byte, byte) timing, CpuAddressingMode mode)
+    private ushort ResolveAddress(in OpcodeEntry entry, out ushort baseAddr)
     {
-        var (addr, baseAddr) = Addr(state.PC, mode);
-        var (cycles, pagePenalty) = timing;
+        ushort addr;
+        CpuAddressingMode mode = entry.Mode;
 
-        state.PC += (ushort)CpuAddressingModeSize.Get(mode);
-        state.Cycles += cycles;
-        if ((baseAddr & 0xFF00) != (addr & 0xFF00))
-            state.Cycles += pagePenalty;
+        if (mode is CpuAddressingMode.Implied or CpuAddressingMode.Accumulator or CpuAddressingMode.Relative)
+        {
+            addr = 0;
+            baseAddr = 0;
+        }
+        else
+            (addr, baseAddr) = Addr(state.PC, mode);
 
-        return (addr, baseAddr);
+        state.PC += entry.Size;
+        state.Cycles += entry.Cycles;
+
+        if (entry.PagePenalty != 0 && (baseAddr & 0xFF00) != (addr & 0xFF00))
+            state.Cycles += entry.PagePenalty;
+
+        return addr;
     }
 
-    public (ushort, ushort) Addr(ushort pc, CpuAddressingMode mode) => mode switch
+    public (ushort, ushort) Addr(ushort pc, CpuAddressingMode mode)
     {
-        CpuAddressingMode.Immediate => (pc, pc),
-        CpuAddressingMode.ZeroPage => (bus[pc], bus[pc]),
-        CpuAddressingMode.ZeroPageX => ((byte)(bus[pc] + state.X), bus[pc]),
-        CpuAddressingMode.ZeroPageY => ((byte)(bus[pc] + state.Y), bus[pc]),
-        CpuAddressingMode.Absolute => (bus.Word(pc), bus.Word(pc)),
-        CpuAddressingMode.AbsoluteX => ((ushort)(bus.Word(pc) + state.X), bus.Word(pc)),
-        CpuAddressingMode.AbsoluteY => ((ushort)(bus.Word(pc) + state.Y), bus.Word(pc)),
-        CpuAddressingMode.Indirect => (bus.WordPageWrap(bus.Word(pc)), bus.Word(pc)),
-        CpuAddressingMode.IndirectX => (bus.WordZP((byte)(bus[pc] + state.X)), bus[pc]),
-        CpuAddressingMode.IndirectY => ((ushort)(bus.WordZP(bus[pc]) + state.Y), bus.WordZP(bus[pc])),
-        _ => (0, 0)
-    };
+        switch (mode)
+        {
+            case CpuAddressingMode.Immediate:
+                return (pc, pc);
+            case CpuAddressingMode.ZeroPage:
+            {
+                byte zp = bus.Read(pc);
+                return (zp, zp);
+            }
+            case CpuAddressingMode.ZeroPageX:
+            {
+                byte zp = bus.Read(pc);
+                return ((byte)(zp + state.X), zp);
+            }
+            case CpuAddressingMode.ZeroPageY:
+            {
+                byte zp = bus.Read(pc);
+                return ((byte)(zp + state.Y), zp);
+            }
+            case CpuAddressingMode.Absolute:
+            {
+                ushort abs = bus.Word(pc);
+                return (abs, abs);
+            }
+            case CpuAddressingMode.AbsoluteX:
+            {
+                ushort abs = bus.Word(pc);
+                return ((ushort)(abs + state.X), abs);
+            }
+            case CpuAddressingMode.AbsoluteY:
+            {
+                ushort abs = bus.Word(pc);
+                return ((ushort)(abs + state.Y), abs);
+            }
+            case CpuAddressingMode.Indirect:
+            {
+                ushort ptr = bus.Word(pc);
+                return (bus.WordPageWrap(ptr), ptr);
+            }
+            case CpuAddressingMode.IndirectX:
+            {
+                byte zp = bus.Read(pc);
+                return (bus.WordZP((byte)(zp + state.X)), zp);
+            }
+            case CpuAddressingMode.IndirectY:
+            {
+                byte zp = bus.Read(pc);
+                ushort baseAddr = bus.WordZP(zp);
+                return ((ushort)(baseAddr + state.Y), baseAddr);
+            }
+            default:
+                return (0, 0);
+        }
+    }
+
+    private static OpcodeEntry[] BuildOpcodeTable()
+    {
+        var table = new OpcodeEntry[256];
+
+        for (int code = 0; code < 256; code++)
+        {
+            if (CpuOpcodeMap.TryDecodeOpcode((CpuOpcode)code, out var decode))
+            {
+                var (instr, mode) = decode;
+                var (cycles, penalty) = CpuEmulatorTimings.Get(instr, mode);
+                table[code] = new((byte)instr, mode, (byte)CpuAddressingModeSize.Get(mode), cycles, penalty, false, true);
+            }
+            else if (CpuEmulatorIllegalOpcodeMap.TryDecodeOpcode((CpuEmulatorIllegalOpcode)code, out var illegal))
+            {
+                var (instr, mode) = illegal;
+                var (cycles, penalty) = CpuEmulatorIllegalTimings.Get(instr, mode);
+                table[code] = new((byte)instr, mode, (byte)CpuAddressingModeSize.Get(mode), cycles, penalty, true, true);
+            }
+        }
+
+        return table;
+    }
+
+    private readonly struct OpcodeEntry(
+        byte instruction,
+        CpuAddressingMode mode,
+        byte size,
+        byte cycles,
+        byte pagePenalty,
+        bool illegal,
+        bool valid)
+    {
+        public readonly byte Instruction = instruction;
+        public readonly CpuAddressingMode Mode = mode;
+        public readonly byte Size = size;
+        public readonly byte Cycles = cycles;
+        public readonly byte PagePenalty = pagePenalty;
+        public readonly bool Illegal = illegal;
+        public readonly bool Valid = valid;
+    }
 }
 

@@ -38,6 +38,12 @@ public class NesApuDmc(NesMapper mapper, NesRegion region)
 
     public bool Enabled => enabled;
     public bool IrqFlag => irqFlag;
+    internal int Timer => timer;
+    internal int SampleRemaining => sampleRemaining;
+    internal int BitCounter => bitCounter;
+    internal int CurrentRate => rates[rateIndex];
+
+    internal void SkipTimer(int steps) => timer -= steps;
 
     public NesApuDmc(NesMapper mapper) : this(mapper, NesRegion.Ntsc) { }
 
@@ -48,10 +54,8 @@ public class NesApuDmc(NesMapper mapper, NesRegion region)
         return stall;
     }
 
-    public float Sample()
-    {
-        return outputLevel;
-    }
+    public float Sample() => outputLevel;
+    internal int SampleInt() => outputLevel;
 
     public void WriteRegister(int reg, byte value)
     {

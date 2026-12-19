@@ -32,16 +32,20 @@ public class NesApuNoise(NesRegion region)
     private int envelopeDecayLevel;
 
     public int Length => length;
+    internal int TimerCounter => timerCounter;
+
+    internal void SkipTimer(int steps) => timerCounter -= steps;
 
     public NesApuNoise() : this(NesRegion.Ntsc) { }
 
-    public float Sample()
+    public float Sample() => SampleInt();
+
+    internal int SampleInt()
     {
         if (length == 0 || (shiftRegister & 1) == 1)
             return 0;
 
-        int volume = constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
-        return volume;
+        return constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
     }
 
     public void WriteRegister(int reg, byte value)

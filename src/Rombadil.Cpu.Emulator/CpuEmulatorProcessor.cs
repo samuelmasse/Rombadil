@@ -32,11 +32,7 @@ internal readonly struct CpuEmulatorProcessor(CpuEmulatorState s, CpuEmulatorBus
         }
     }
 
-    internal void SetZN(byte value)
-    {
-        s.Zero = value == 0;
-        s.Negative = HighBitSet(value);
-    }
+    internal void SetZN(byte value) => s.SetZN(value);
 
     internal void Compare(byte a, byte b)
     {

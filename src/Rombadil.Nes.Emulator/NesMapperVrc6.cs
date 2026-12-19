@@ -116,6 +116,9 @@ public class NesMapperVrc6 : NesMapper
         }
     }
 
+    public override bool HasExpansionAudio => true;
+    public override bool NeedsCpuCycleStep => s.IrqEnable;
+
     public override void ResetAudio() => audio.Reset();
     public override void StepAudio() => audio.Step();
     public override float SampleAudio() => audio.Sample();

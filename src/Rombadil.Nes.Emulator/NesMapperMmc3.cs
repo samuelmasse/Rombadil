@@ -9,7 +9,13 @@ public class NesMapperMmc3 : NesMapper
     private readonly bool fourScreen;
     private readonly bool isMmc6;
     private readonly byte[] bankRegs = new byte[8];
+    private readonly int[] prgBases = new int[4];
+    private readonly int[] chrBases = new int[8];
     private Mmc3State s;
+
+    public override bool TracksPpuAddress => true;
+    public override bool HasPpuIrqEnabled => s.IrqEnable;
+    public override bool CanRaisePpuIrqImmediately => s.IrqEnable && (s.IrqCounter <= 1 || s.IrqReload);
 
     public NesMapperMmc3(
         Memory<byte> prg,
@@ -33,8 +39,11 @@ public class NesMapperMmc3 : NesMapper
             RamEnable = !isMmc6,
             RamWritable = !isMmc6,
             LastA12HighCycle = -100,
+            PrgMask = ComputePow2Mask(prg.Length),
+            ChrMask = ComputePow2Mask(chr.Length),
         };
         UpdateMirroring();
+        UpdateBankCache();
     }
 
     public override void Write(ushort addr, byte value)
@@ -69,27 +78,16 @@ public class NesMapperMmc3 : NesMapper
 
     public override byte Read(ushort addr)
     {
+        if (addr >= 0x8000)
+            return ReadPrgRom(addr);
+
         if (addr >= 0x6000 && addr <= 0x7FFF)
             return ReadPrgRam(addr);
 
-        if (addr < 0x8000)
-            return 0;
-
-        int bank = (addr - 0x8000) / 0x2000;
-        int offset = addr & 0x1FFF;
-        int bankCount = prg.Length / 0x2000;
-
-        int mappedBank = bank switch
-        {
-            0 => s.PrgMode ? bankCount - 2 : bankRegs[6],
-            1 => bankRegs[7],
-            2 => s.PrgMode ? bankRegs[6] : bankCount - 2,
-            _ => bankCount - 1,
-        };
-
-        int mappedAddr = (mappedBank * 0x2000 + offset) % prg.Length;
-        return prg.Span[mappedAddr];
+        return 0;
     }
+
+    public override byte ReadPrgRom(ushort addr) => prg.Span[prgBases[(addr - 0x8000) >> 13] + (addr & 0x1FFF)];
 
     public override void WritePrgRam(ushort addr, byte value)
     {
@@ -116,9 +114,7 @@ public class NesMapperMmc3 : NesMapper
         if (chr.Length == 0)
             return ReadChrRam(addr);
 
-        (int bank, int offset) = ResolveChrSlot(addr);
-        int regValue = bank < 2 ? bankRegs[bank] & 0xFE : bankRegs[bank];
-        return chr.Span[(regValue * 0x400 + offset) % chr.Length];
+        return chr.Span[chrBases[addr >> 10] + (addr & 0x03FF)];
     }
 
     public override void WriteChr(ushort addr, byte value)
@@ -163,6 +159,8 @@ public class NesMapperMmc3 : NesMapper
             int bank = s.BankSelect & 0b0000_0111;
             bankRegs[bank] = bank >= 6 ? (byte)(value & 0x3F) : value;
         }
+
+        UpdateBankCache();
     }
 
     private void WriteMirrorOrRamProtect(ushort addr, byte value)
@@ -229,22 +227,42 @@ public class NesMapperMmc3 : NesMapper
             WritePrgRamOffset(offset, value);
     }
 
-    private (int Bank, int Offset) ResolveChrSlot(ushort addr)
+    private void UpdateBankCache()
     {
+        int bankCount = prg.Length >> 13;
+        prgBases[0] = WrapIndex((s.PrgMode ? bankCount - 2 : bankRegs[6]) << 13, prg.Length, s.PrgMask);
+        prgBases[1] = WrapIndex(bankRegs[7] << 13, prg.Length, s.PrgMask);
+        prgBases[2] = WrapIndex((s.PrgMode ? bankRegs[6] : bankCount - 2) << 13, prg.Length, s.PrgMask);
+        prgBases[3] = WrapIndex((bankCount - 1) << 13, prg.Length, s.PrgMask);
+
+        if (chr.Length == 0)
+            return;
+
+        int r0 = (bankRegs[0] & 0xFE) << 10;
+        int r1 = (bankRegs[1] & 0xFE) << 10;
+
         if (s.ChrMode)
         {
-            if (addr < 0x0800) return (2 + addr / 0x0400, addr & 0x03FF);
-            if (addr < 0x1000) return (4 + (addr - 0x0800) / 0x0400, addr & 0x03FF);
-            if (addr < 0x1800) return (0, addr - 0x1000);
-            return (1, addr - 0x1800);
+            chrBases[0] = WrapIndex(bankRegs[2] << 10, chr.Length, s.ChrMask);
+            chrBases[1] = WrapIndex(bankRegs[3] << 10, chr.Length, s.ChrMask);
+            chrBases[2] = WrapIndex(bankRegs[4] << 10, chr.Length, s.ChrMask);
+            chrBases[3] = WrapIndex(bankRegs[5] << 10, chr.Length, s.ChrMask);
+            chrBases[4] = WrapIndex(r0, chr.Length, s.ChrMask);
+            chrBases[5] = WrapIndex(r0 + 0x400, chr.Length, s.ChrMask);
+            chrBases[6] = WrapIndex(r1, chr.Length, s.ChrMask);
+            chrBases[7] = WrapIndex(r1 + 0x400, chr.Length, s.ChrMask);
         }
-
-        if (addr < 0x0800) return (0, addr);
-        if (addr < 0x1000) return (1, addr - 0x0800);
-        if (addr < 0x1400) return (2, addr - 0x1000);
-        if (addr < 0x1800) return (3, addr - 0x1400);
-        if (addr < 0x1C00) return (4, addr - 0x1800);
-        return (5, addr - 0x1C00);
+        else
+        {
+            chrBases[0] = WrapIndex(r0, chr.Length, s.ChrMask);
+            chrBases[1] = WrapIndex(r0 + 0x400, chr.Length, s.ChrMask);
+            chrBases[2] = WrapIndex(r1, chr.Length, s.ChrMask);
+            chrBases[3] = WrapIndex(r1 + 0x400, chr.Length, s.ChrMask);
+            chrBases[4] = WrapIndex(bankRegs[2] << 10, chr.Length, s.ChrMask);
+            chrBases[5] = WrapIndex(bankRegs[3] << 10, chr.Length, s.ChrMask);
+            chrBases[6] = WrapIndex(bankRegs[4] << 10, chr.Length, s.ChrMask);
+            chrBases[7] = WrapIndex(bankRegs[5] << 10, chr.Length, s.ChrMask);
+        }
     }
 
     private void UpdateMirroring()
@@ -307,6 +325,7 @@ public class NesMapperMmc3 : NesMapper
         s.IrqEnable = reader.ReadBoolean();
         s.LastA12HighCycle = reader.ReadInt64();
         s.LastA12High = reader.ReadBoolean();
+        UpdateBankCache();
     }
 
     private struct Mmc3State
@@ -325,5 +344,7 @@ public class NesMapperMmc3 : NesMapper
         public bool IrqEnable;
         public long LastA12HighCycle;
         public bool LastA12High;
+        public int PrgMask;
+        public int ChrMask;
     }
 }

@@ -2,13 +2,7 @@ namespace Rombadil;
 
 public class NesApuPulse(bool isSecondChannel)
 {
-    private static readonly byte[][] dutyTable =
-    [
-        [0, 1, 0, 0, 0, 0, 0, 0],
-        [0, 1, 1, 0, 0, 0, 0, 0],
-        [0, 1, 1, 1, 1, 0, 0, 0],
-        [1, 0, 0, 1, 1, 1, 1, 1],
-    ];
+    private static readonly byte[] dutyMasks = [0b0000_0010, 0b0000_0110, 0b0001_1110, 0b1111_1001];
 
     private int length;
     private bool enabled;
@@ -41,16 +35,22 @@ public class NesApuPulse(bool isSecondChannel)
     private bool sweepReload;
 
     public int Length => length;
+    internal int TimerCounter => timerCounter;
+    internal bool HasPendingFlags => pendingHalt || pendingReload || lengthClockedThisStep || lengthWasNonZeroBeforeClock;
 
-    public float Sample()
+    internal void SkipTimer(int steps) => timerCounter -= steps;
+
+    public float Sample() => SampleInt();
+
+    internal int SampleInt()
     {
         if (length == 0 || IsSweepMuted())
             return 0;
 
-        int vol = constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
-        int output = dutyTable[duty][dutyStep] != 0 ? vol : 0;
+        if (((dutyMasks[duty] >> dutyStep) & 1) == 0)
+            return 0;
 
-        return output;
+        return constantVolume ? volumeOrEnvelope : envelopeDecayLevel;
     }
 
     public void WriteRegister(int reg, byte value, bool atLengthClockCycle)

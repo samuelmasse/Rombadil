@@ -16,14 +16,13 @@ public class NesApuTriangle
     private int outputLevel;
 
     public int Length => length;
+    internal int TimerCounter => timerCounter;
 
-    public float Sample()
-    {
-        if (timerPeriod < 2)
-            return 0;
+    internal void SkipTimer(int steps) => timerCounter -= steps;
 
-        return outputLevel;
-    }
+    public float Sample() => SampleInt();
+
+    internal int SampleInt() => timerPeriod < 2 ? 0 : outputLevel;
 
     public void WriteRegister(int reg, byte value)
     {

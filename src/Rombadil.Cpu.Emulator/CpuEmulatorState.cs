@@ -63,6 +63,14 @@ public class CpuEmulatorState
         set => SetFlag(CpuStatus.Negative, value);
     }
 
+    internal void SetZN(byte value)
+    {
+        CpuStatus sr = reg.SR & ~(CpuStatus.Zero | CpuStatus.Negative);
+        if (value == 0) sr |= CpuStatus.Zero;
+        sr |= (CpuStatus)(value & 0x80);
+        reg.SR = sr;
+    }
+
     private void SetFlag(CpuStatus flag, bool on) => reg.SR = on ? reg.SR | flag : reg.SR & ~flag;
     private bool HasFlag(CpuStatus flag) => (reg.SR & flag) != 0;
 }

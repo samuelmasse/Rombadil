@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Bench\AlvorKit.Bench.csproj" />
+        <ProjectReference Include="..\..\src\Rombadil.Assembler\Rombadil.Assembler.csproj" />
+        <ProjectReference Include="..\..\src\Rombadil.Cpu\Rombadil.Cpu.csproj" />
+        <ProjectReference Include="..\..\src\Rombadil.Cpu.Emulator\Rombadil.Cpu.Emulator.csproj" />
+        <ProjectReference Include="..\..\src\Rombadil.Nes.Emulator\Rombadil.Nes.Emulator.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="AlvorKit" />
+        <Using Include="Rombadil" />
+        <Using Include="System.Security.Cryptography" />
+    </ItemGroup>
+
+</Project>
