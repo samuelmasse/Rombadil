@@ -29,9 +29,17 @@ public class RombadilRecentView(
         scroll = scrollView.Create(container, 56f, isVisible, out _, out content);
         content.Mutate().InnerSpacingV(6f);
 
-        container.Mutate().OnUpdateF(() =>
+        container.Mutate()
+            .OnRefreshF(Sync)
+            .OnUpdateF(Sync);
+
+        statusText = () => status;
+        return () => pendingFocus = true;
+
+        void Sync()
         {
             Rebuild();
+
             if (isVisible() && pendingFocus && ui.Focus.IsKeyboardNavigation)
             {
                 pendingFocus = false;
@@ -40,10 +48,7 @@ public class RombadilRecentView(
                 if (target != default)
                     ui.Focus.Focus(target, true);
             }
-        });
-
-        statusText = () => status;
-        return () => pendingFocus = true;
+        }
 
         void Rebuild()
         {
@@ -133,6 +138,7 @@ public class RombadilRecentView(
                         {
                             settings.RemoveRecentRom(path);
                             lastCount = -1;
+                            container.RefreshCountFV = 1;
                         });
                 }
             }
@@ -153,6 +159,7 @@ public class RombadilRecentView(
                     {
                         settings.ClearRecentRoms();
                         lastCount = -1;
+                        container.RefreshCountFV = 1;
                     });
             }
         }

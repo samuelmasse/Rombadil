@@ -15,7 +15,6 @@ public class RombadilSaveStatesMenu(
         var slotInfo = new RombadilStateSlotInfo[RombadilSettings.SaveSlotCount];
         var lastRevision = -1;
         var lastRomHash = string.Empty;
-        var wasVisible = false;
         EntMut firstSaveBtn = default;
 
         void RefreshSlots()
@@ -39,16 +38,14 @@ public class RombadilSaveStatesMenu(
             .InnerLayoutV(InnerLayout.VerticalList)
             .InnerSizingV(InnerSizing.VerticalWeight)
             .InnerSpacingV(12f)
-            .OnUpdateF(() =>
+            .OnRefreshF(() =>
             {
                 RefreshSlots();
-                var visible = isVisible();
 
-                if (visible && !wasVisible && firstSaveBtn != default && ui.Focus.IsKeyboardNavigation)
+                if (firstSaveBtn != default && ui.Focus.IsKeyboardNavigation)
                     ui.Focus.Focus(firstSaveBtn, true);
-
-                wasVisible = visible;
-            });
+            })
+            .OnUpdateF(RefreshSlots);
         {
             Node(panel, out var header)
                 .SizeWeightTypeV(SizeWeightType.Self)

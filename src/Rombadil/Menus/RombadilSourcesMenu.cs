@@ -11,13 +11,12 @@ public class RombadilSourcesMenu(
     RombadilLibraryNavState nav,
     RombadilSession session)
 {
-    public void Create(EntMut root, Func<bool> isVisible, Action onBack, Action onAdded)
+    public Action Create(EntMut root, Func<bool> isVisible, Action onBack, Action onAdded)
     {
         var entries = new List<RombadilLibraryEntry>();
         var mounted = new List<EntMut>();
         var builtLibRev = -1;
         var builtNavRev = -1;
-        var wasVisible = false;
         var currentRomCount = 0;
         RombadilScrollHandle scroll = null!;
         EntMut content = default;
@@ -29,6 +28,8 @@ public class RombadilSourcesMenu(
             .InnerLayoutV(InnerLayout.VerticalList)
             .InnerSizingV(InnerSizing.VerticalWeight)
             .InnerSpacingV(12f);
+
+        void RequestRefresh() => panel.RefreshCountFV = 1;
 
         Node(panel, out var header)
             .SizeWeightTypeV(SizeWeightType.Self)
@@ -72,7 +73,7 @@ public class RombadilSourcesMenu(
                 .TextPaddingV((14f, 0, 14f, 0))
                 .AlignmentV(Alignment.Vertical)
                 .TextV("Back")
-                .OnClickF(() => { if (!nav.TryStepPickerUp()) onBack(); });
+                .OnClickF(() => { if (nav.TryStepPickerUp()) RequestRefresh(); else onBack(); });
         }
 
         Node(panel, out var pathRow)
@@ -108,20 +109,15 @@ public class RombadilSourcesMenu(
         scroll = scrollView.Create(panel, 54f, isVisible, out _, out content);
         content.Mutate().InnerSpacingV(6f);
 
-        panel.Mutate().OnUpdateF(() =>
-        {
-            if (!isVisible())
+        panel.Mutate()
+            .OnRefreshF(() => Rebuild())
+            .OnUpdateF(() =>
             {
-                wasVisible = false;
-                return;
-            }
+                if (builtLibRev != settings.LibraryRevision || builtNavRev != nav.PickerRevision)
+                    Rebuild();
+            });
 
-            if (!wasVisible || builtLibRev != settings.LibraryRevision || builtNavRev != nav.Revision)
-            {
-                wasVisible = true;
-                Rebuild();
-            }
-        });
+        return RequestRefresh;
 
         void Rebuild()
         {
@@ -131,7 +127,7 @@ public class RombadilSourcesMenu(
             mounted.Clear();
             scroll.Reset();
             builtLibRev = settings.LibraryRevision;
-            builtNavRev = nav.Revision;
+            builtNavRev = nav.PickerRevision;
 
             var firstFocusable = nav.PickerPath == null ? BuildRootView() : BuildSubfolderView(nav.PickerPath);
 
@@ -181,7 +177,8 @@ public class RombadilSourcesMenu(
             currentRomCount = RombadilLibraryFs.CountDirectRoms(currentPath);
             RombadilLibraryFs.ListDirectory(currentPath, false, entries);
 
-            var upRow = MountEntryRow("↑  Parent Folder", "UP", RombadilTheme.Gold, () => nav.TryStepPickerUp());
+            var upRow = MountEntryRow(
+                "↑  Parent Folder", "UP", RombadilTheme.Gold, () => { if (nav.TryStepPickerUp()) RequestRefresh(); });
             mounted.Add(upRow);
             var browseFirst = MountBrowseEntries();
 
@@ -217,7 +214,8 @@ public class RombadilSourcesMenu(
                 var badgeColor = entry.Badge.EndsWith("ROMs", StringComparison.Ordinal) || entry.Badge == "1 ROM"
                     ? RombadilTheme.Gold
                     : RombadilTheme.JacketBright;
-                var row = MountEntryRow(entry.Name, entry.Badge, badgeColor, () => nav.OpenPickerFolder(entry.FullPath));
+                var row = MountEntryRow(
+                    entry.Name, entry.Badge, badgeColor, () => { nav.OpenPickerFolder(entry.FullPath); RequestRefresh(); });
                 mounted.Add(row);
 
                 if (exited != null && string.Equals(entry.FullPath, exited, StringComparison.OrdinalIgnoreCase))
@@ -295,7 +293,7 @@ public class RombadilSourcesMenu(
                     .TextPaddingV((0, 0, 0, 0))
                     .TextV("×")
                     .OnUpdateF(() => { if (isVisible() && ui.Focus.IsKeyboardFocused(removeBtn)) scroll.EnsureFocusedVisible(row); })
-                    .OnClickF(() => { settings.RemoveLibraryFolder(folder); nav.EnsureValidLibraryPath(); });
+                    .OnClickF(() => { settings.RemoveLibraryFolder(folder); nav.EnsureValidLibraryPath(); RequestRefresh(); });
             }
 
             return row;

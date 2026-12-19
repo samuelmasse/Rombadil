@@ -15,13 +15,13 @@ public class RombadilLibraryView(
         EntMut root,
         Func<bool> isVisible,
         Action<EntMut> onOpenSources,
-        out Func<string> statusText)
+        out Func<string> statusText,
+        out Action requestRefresh)
     {
         var entries = new List<RombadilLibraryEntry>();
         var mounted = new List<EntMut>();
         var builtLibRev = -1;
         var builtNavRev = -1;
-        var wasVisible = false;
         var pendingFocus = false;
         var status = "NES EMULATOR";
         var canStepUp = false;
@@ -42,35 +42,42 @@ public class RombadilLibraryView(
             out content);
         content.Mutate().InnerSpacingV(6f);
 
-        container.Mutate().OnUpdateF(() =>
-        {
-            var visible = isVisible();
-
-            if (!visible)
+        container.Mutate()
+            .OnRefreshF(() =>
             {
-                wasVisible = false;
-                return;
-            }
-
-            if (!wasVisible || builtLibRev != settings.LibraryRevision || builtNavRev != nav.Revision)
-            {
-                wasVisible = true;
-                pendingFocus = false;
-                Rebuild();
-            }
-            else if (pendingFocus)
-            {
+                var focusOnSync = pendingFocus;
                 pendingFocus = false;
 
-                if (firstItem != default && ui.Focus.IsKeyboardNavigation)
+                if (builtLibRev != settings.LibraryRevision || builtNavRev != nav.LibraryRevision)
+                    Rebuild(focusOnSync);
+                else if (focusOnSync && firstItem != default && ui.Focus.IsKeyboardNavigation)
                     ui.Focus.Focus(firstItem, true);
-            }
-        });
+            })
+            .OnUpdateF(() =>
+            {
+                if (builtLibRev != settings.LibraryRevision || builtNavRev != nav.LibraryRevision)
+                {
+                    pendingFocus = false;
+                    Rebuild(true);
+                }
+                else if (pendingFocus)
+                {
+                    pendingFocus = false;
+
+                    if (firstItem != default && ui.Focus.IsKeyboardNavigation)
+                        ui.Focus.Focus(firstItem, true);
+                }
+            });
 
         statusText = () => status;
+        requestRefresh = () =>
+        {
+            pendingFocus = true;
+            container.RefreshCountFV = 1;
+        };
         return () => pendingFocus = true;
 
-        void Rebuild()
+        void Rebuild(bool focusFirst)
         {
             nav.EnsureValidLibraryPath();
 
@@ -80,7 +87,7 @@ public class RombadilLibraryView(
             mounted.Clear();
             scroll.Reset();
             builtLibRev = settings.LibraryRevision;
-            builtNavRev = nav.Revision;
+            builtNavRev = nav.LibraryRevision;
 
             EntMut firstFocusable;
             var folders = settings.LibraryFolders;
@@ -107,7 +114,7 @@ public class RombadilLibraryView(
 
             firstItem = firstFocusable;
 
-            if (isVisible() && firstFocusable != default && ui.Focus.IsKeyboardNavigation)
+            if (focusFirst && isVisible() && firstFocusable != default && ui.Focus.IsKeyboardNavigation)
                 ui.Focus.Focus(firstFocusable, true);
         }
 
@@ -153,7 +160,12 @@ public class RombadilLibraryView(
                 var exists = Directory.Exists(folder);
                 var badge = exists ? RombadilLibraryFs.FormatRomCount(RombadilLibraryFs.CountDirectRoms(folder)) : "MISSING";
                 var badgeColor = exists ? RombadilTheme.JacketBright : RombadilTheme.ErrorStripe;
-                var row = MountRow(name, badge, badgeColor, () => nav.OpenLibrarySource(folder));
+                var row = MountRow(name, badge, badgeColor, () =>
+                {
+                    nav.OpenLibrarySource(folder);
+                    pendingFocus = true;
+                    container.RefreshCountFV = 1;
+                });
                 mounted.Add(row);
 
                 if (exited != null && string.Equals(folder, exited, StringComparison.OrdinalIgnoreCase))
@@ -184,7 +196,14 @@ public class RombadilLibraryView(
                         RombadilLibraryFs.NormalizeFolderPath(nav.ActiveSourceRoot),
                         StringComparison.OrdinalIgnoreCase);
                 string upLabel = atSourceRoot && multipleSources ? "↑  All ROM Folders" : "↑  Parent Folder";
-                var upRow = MountRow(upLabel, "UP", RombadilTheme.Gold, () => nav.TryStepLibraryUp());
+                var upRow = MountRow(upLabel, "UP", RombadilTheme.Gold, () =>
+                {
+                    if (nav.TryStepLibraryUp())
+                    {
+                        pendingFocus = true;
+                        container.RefreshCountFV = 1;
+                    }
+                });
                 mounted.Add(upRow);
                 first = upRow;
             }
@@ -207,7 +226,11 @@ public class RombadilLibraryView(
                 var row = MountRow(entry.Name, entry.Badge, badgeColor, () =>
                 {
                     if (entry.Kind == RombadilLibraryEntryKind.Folder)
+                    {
                         nav.OpenLibrarySubfolder(entry.FullPath);
+                        pendingFocus = true;
+                        container.RefreshCountFV = 1;
+                    }
                     else session.TryLaunchRomPath(entry.FullPath);
                 });
                 mounted.Add(row);

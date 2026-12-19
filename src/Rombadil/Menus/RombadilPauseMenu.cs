@@ -16,8 +16,6 @@ public class RombadilPauseMenu(
         var lastRomHash = string.Empty;
         var cachedTitle = string.Empty;
         var cachedSubtitle = string.Empty;
-        var wasPaused = false;
-        var lastPage = RombadilMenuPage.Main;
         EntMut resumeBtn = default;
         EntMut saveStatesBtn = default;
         EntMut controlsBtn = default;
@@ -66,33 +64,10 @@ public class RombadilPauseMenu(
             .Mutate(s.PauseBackdrop)
             .IsFocusScopeV(true)
             .IsDisabledF(() => !session.IsPaused)
-            .OnUpdateF(() =>
+            .OnRefreshF(() =>
             {
                 SyncHeader();
-
-                if (!session.IsPaused)
-                {
-                    wasPaused = false;
-                    return;
-                }
-
-                if (!wasPaused)
-                {
-                    wasPaused = true;
-                    returnBtn = resumeBtn;
-
-                    if (resumeBtn != default && ui.Focus.IsKeyboardNavigation)
-                        ui.Focus.Focus(resumeBtn, true);
-                }
-                else if (lastPage != session.CurrentPage && session.CurrentPage == RombadilMenuPage.Main)
-                {
-                    var target = returnBtn != default ? returnBtn : resumeBtn;
-
-                    if (target != default && ui.Focus.IsKeyboardNavigation)
-                        ui.Focus.Focus(target, true);
-                }
-
-                lastPage = session.CurrentPage;
+                returnBtn = resumeBtn;
             });
         {
             Node(backdrop, out var card)
@@ -105,7 +80,14 @@ public class RombadilPauseMenu(
                     .SizeRelativeV((1, 0))
                     .InnerLayoutV(InnerLayout.VerticalList)
                     .InnerSpacingV(10f)
-                    .IsDisabledF(() => session.CurrentPage != RombadilMenuPage.Main);
+                    .IsDisabledF(() => session.CurrentPage != RombadilMenuPage.Main)
+                    .OnRefreshF(() =>
+                    {
+                        var target = returnBtn != default && returnBtn.IsAlive ? returnBtn : resumeBtn;
+
+                        if (target != default && ui.Focus.IsKeyboardNavigation)
+                            ui.Focus.Focus(target, true);
+                    });
                 {
                     Node(mainPage)
                         .Mutate(s.Heading)

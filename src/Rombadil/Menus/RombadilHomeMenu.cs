@@ -17,10 +17,9 @@ public class RombadilHomeMenu(
     RombadilSettingsMenu settingsMenu,
     RombadilOsdMenu osdMenu)
 {
-    public void Create(EntMut root)
+    public Action Create(EntMut root)
     {
         var activeTab = 0;
-        var lastPage = session.CurrentPage;
         libraryNav.HomeOnLibraryTab = true;
         EntMut sourcesBtn = default;
         EntMut controlsBtn = default;
@@ -29,7 +28,9 @@ public class RombadilHomeMenu(
         EntMut libraryTabBtn = default;
         EntMut recentTabBtn = default;
         Action focusLibrary = null!;
+        Action refreshLibrary = null!;
         Action focusRecent = null!;
+        Action refreshSources = null!;
         Func<string> libraryStatus = () => "NES EMULATOR";
         Func<string> recentStatus = () => "RECENT GAMES";
 
@@ -75,20 +76,6 @@ public class RombadilHomeMenu(
             .IsFocusScopeV(true)
             .OnUpdateF(() =>
             {
-                if (session.CurrentPage != lastPage)
-                {
-                    lastPage = session.CurrentPage;
-
-                    if (lastPage == RombadilMenuPage.Main)
-                    {
-                        if (returnBtn != default && ui.Focus.IsKeyboardNavigation)
-                            ui.Focus.Focus(returnBtn, true);
-                        else FocusActiveTab();
-
-                        returnBtn = default;
-                    }
-                }
-
                 if (session.CurrentPage != RombadilMenuPage.Main)
                     return;
 
@@ -113,7 +100,15 @@ public class RombadilHomeMenu(
                     .InnerLayoutV(InnerLayout.VerticalList)
                     .InnerSizingV(InnerSizing.VerticalWeight)
                     .InnerSpacingV(12f)
-                    .IsDisabledF(() => session.CurrentPage != RombadilMenuPage.Main);
+                    .IsDisabledF(() => session.CurrentPage != RombadilMenuPage.Main)
+                    .OnRefreshF(() =>
+                    {
+                        if (returnBtn != default && returnBtn.IsAlive && ui.Focus.IsKeyboardNavigation)
+                            ui.Focus.Focus(returnBtn, true);
+                        else FocusActiveTab();
+
+                        returnBtn = default;
+                    });
                 {
                     Node(mainPage, out var hero)
                         .SizeWeightTypeV(SizeWeightType.Self)
@@ -255,7 +250,8 @@ public class RombadilHomeMenu(
                                 returnBtn = triggerBtn;
                                 session.OpenSources();
                             },
-                            out libraryStatus);
+                            out libraryStatus,
+                            out refreshLibrary);
                     }
 
                     Node(mainPage, out var recentTab)
@@ -276,7 +272,7 @@ public class RombadilHomeMenu(
                     .SizeRelativeV((1, 0))
                     .IsDisabledF(() => session.CurrentPage != RombadilMenuPage.Sources);
                 {
-                    sourcesMenu.Create(
+                    refreshSources = sourcesMenu.Create(
                         sourcesSlot,
                         () => session.CurrentPage == RombadilMenuPage.Sources,
                         () => session.SetPage(RombadilMenuPage.Main),
@@ -323,5 +319,13 @@ public class RombadilHomeMenu(
 
             osdMenu.Create(backdrop);
         }
+
+        return () =>
+        {
+            if (session.CurrentPage == RombadilMenuPage.Sources)
+                refreshSources();
+            else if (session.CurrentPage == RombadilMenuPage.Main && activeTab == 0)
+                refreshLibrary();
+        };
     }
 }

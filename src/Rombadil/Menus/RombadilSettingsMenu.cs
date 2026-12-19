@@ -20,7 +20,6 @@ public class RombadilSettingsMenu(
     public void Create(EntMut root, Func<bool> isVisible, Action onBack)
     {
         var tab = 0;
-        var wasVisible = false;
         var hint = string.Empty;
         EntMut firstAudioRow = default;
         EntMut firstDisplayRow = default;
@@ -57,26 +56,16 @@ public class RombadilSettingsMenu(
             .InnerLayoutV(InnerLayout.VerticalList)
             .InnerSizingV(InnerSizing.VerticalWeight)
             .InnerSpacingV(12f)
+            .OnRefreshF(() =>
+            {
+                windowState.RefreshMonitors(true);
+                var target = tab == 0 ? firstAudioRow : firstDisplayRow;
+
+                if (target != default && ui.Focus.IsKeyboardNavigation)
+                    ui.Focus.Focus(target, true);
+            })
             .OnUpdateF(() =>
             {
-                var visible = isVisible();
-
-                if (!visible)
-                {
-                    wasVisible = false;
-                    return;
-                }
-
-                if (!wasVisible)
-                {
-                    wasVisible = true;
-                    windowState.RefreshMonitors(true);
-                    var target = tab == 0 ? firstAudioRow : firstDisplayRow;
-
-                    if (target != default && ui.Focus.IsKeyboardNavigation)
-                        ui.Focus.Focus(target, true);
-                }
-
                 if (ui.Input.PagePrev.WasPressed || ui.Input.PageNext.WasPressed)
                     SwitchTab(tab == 0 ? 1 : 0, IsTabFocused());
             });

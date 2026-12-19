@@ -16,13 +16,14 @@ public class RombadilHomeState(
     RombadilHomeMenu homeMenu) : State
 {
     private UiSurface? surface;
+    private Action? requestMenuRefresh;
 
     public override void Load()
     {
         input.CursorMode = CursorMode.Normal;
         session.SetPage(RombadilMenuPage.Main);
         surface = ui.Surfaces.Create(() => ui.Default.CurrentScale, 10f);
-        homeMenu.Create(surface.Root);
+        requestMenuRefresh = homeMenu.Create(surface.Root);
         ui.Focus.SetKeyboardMode(true);
     }
 
@@ -30,6 +31,7 @@ public class RombadilHomeState(
     {
         windowState.CancelEdit();
         controls.CancelRebind();
+        requestMenuRefresh = null;
         surface?.Dispose();
         surface = null;
         ui.Mouse.Release();
@@ -58,16 +60,17 @@ public class RombadilHomeState(
 
             if (session.CurrentPage == RombadilMenuPage.Sources)
             {
-                if (!libraryNav.TryStepPickerUp())
-                    session.SetPage(RombadilMenuPage.Main);
+                if (libraryNav.TryStepPickerUp())
+                    requestMenuRefresh?.Invoke();
+                else session.SetPage(RombadilMenuPage.Main);
             }
             else if (session.CurrentPage != RombadilMenuPage.Main)
             {
                 session.SetPage(RombadilMenuPage.Main);
             }
-            else if (libraryNav.HomeOnLibraryTab)
+            else if (libraryNav.HomeOnLibraryTab && libraryNav.TryStepLibraryUp())
             {
-                libraryNav.TryStepLibraryUp();
+                requestMenuRefresh?.Invoke();
             }
         }
     }

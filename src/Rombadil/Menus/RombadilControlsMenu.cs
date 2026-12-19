@@ -26,7 +26,6 @@ public class RombadilControlsMenu(
         var tabIndex = 0;
         var builtRevision = -1L;
         var builtDefCount = -1;
-        var wasVisible = false;
         RombadilScrollHandle scroll = null!;
         EntMut content = default;
 
@@ -111,35 +110,21 @@ public class RombadilControlsMenu(
                 });
         }
 
-        panel.Mutate().OnUpdateF(() =>
-        {
-            var visible = isVisible();
-
-            if (!visible)
+        panel.Mutate()
+            .OnRefreshF(() => RebuildRows(true, true))
+            .OnUpdateF(() =>
             {
-                wasVisible = false;
-                return;
-            }
+                if (!controls.IsCapturingRebind)
+                {
+                    if (ui.Input.PagePrev.WasPressed)
+                        SelectCategory((tabIndex + CategoryTabs.Length - 1) % CategoryTabs.Length, IsTabFocused());
+                    else if (ui.Input.PageNext.WasPressed)
+                        SelectCategory((tabIndex + 1) % CategoryTabs.Length, IsTabFocused());
+                }
 
-            if (!wasVisible)
-            {
-                wasVisible = true;
-                RebuildRows(true, true);
-            }
-
-            if (!controls.IsCapturingRebind)
-            {
-                if (ui.Input.PagePrev.WasPressed)
-                    SelectCategory((tabIndex + CategoryTabs.Length - 1) % CategoryTabs.Length, IsTabFocused());
-                else if (ui.Input.PageNext.WasPressed)
-                    SelectCategory((tabIndex + 1) % CategoryTabs.Length, IsTabFocused());
-            }
-
-            if (builtRevision != controls.Revision || builtDefCount != controls.DefinitionCount)
-                RebuildRows(false, false);
-        });
-
-        RebuildRows(true, false);
+                if (builtRevision != controls.Revision || builtDefCount != controls.DefinitionCount)
+                    RebuildRows(false, false);
+            });
 
         bool IsTabFocused()
         {

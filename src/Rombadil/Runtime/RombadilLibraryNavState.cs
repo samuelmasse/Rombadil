@@ -10,7 +10,8 @@ public class RombadilLibraryNavState(RombadilSettings settings)
     public string? CurrentLibraryPath => s.CurrentLibraryPath;
     public string? PickerPath => s.PickerPath;
     public bool HomeOnLibraryTab { get => s.HomeOnLibraryTab; set => s.HomeOnLibraryTab = value; }
-    public int Revision => s.Revision;
+    public int LibraryRevision => s.LibraryRevision;
+    public int PickerRevision => s.PickerRevision;
 
     public void EnsureValidLibraryPath()
     {
@@ -22,7 +23,7 @@ public class RombadilLibraryNavState(RombadilSettings settings)
             {
                 s.ActiveSourceRoot = null;
                 s.CurrentLibraryPath = null;
-                s.Revision++;
+                s.LibraryRevision++;
             }
 
             return;
@@ -32,14 +33,14 @@ public class RombadilLibraryNavState(RombadilSettings settings)
         {
             s.ActiveSourceRoot = null;
             s.CurrentLibraryPath = null;
-            s.Revision++;
+            s.LibraryRevision++;
         }
 
         if (s.ActiveSourceRoot == null && folders.Count == 1)
         {
             s.ActiveSourceRoot = folders[0];
             s.CurrentLibraryPath = folders[0];
-            s.Revision++;
+            s.LibraryRevision++;
         }
     }
 
@@ -47,13 +48,13 @@ public class RombadilLibraryNavState(RombadilSettings settings)
     {
         s.ActiveSourceRoot = RombadilLibraryFs.NormalizeFolderPath(sourceFolder);
         s.CurrentLibraryPath = s.ActiveSourceRoot;
-        s.Revision++;
+        s.LibraryRevision++;
     }
 
     public void OpenLibrarySubfolder(string folderPath)
     {
         s.CurrentLibraryPath = RombadilLibraryFs.NormalizeFolderPath(folderPath);
-        s.Revision++;
+        s.LibraryRevision++;
     }
 
     public bool TryStepLibraryUp()
@@ -67,7 +68,7 @@ public class RombadilLibraryNavState(RombadilSettings settings)
         {
             s.LastExitedLibraryPath = s.CurrentLibraryPath;
             s.CurrentLibraryPath = parent;
-            s.Revision++;
+            s.LibraryRevision++;
             return true;
         }
 
@@ -76,7 +77,7 @@ public class RombadilLibraryNavState(RombadilSettings settings)
             s.LastExitedLibraryPath = s.ActiveSourceRoot;
             s.ActiveSourceRoot = null;
             s.CurrentLibraryPath = null;
-            s.Revision++;
+            s.LibraryRevision++;
             return true;
         }
 
@@ -87,13 +88,13 @@ public class RombadilLibraryNavState(RombadilSettings settings)
     {
         s.PickerPath = null;
         s.LastExitedPickerPath = null;
-        s.Revision++;
+        s.PickerRevision++;
     }
 
     public void OpenPickerFolder(string folderPath)
     {
         s.PickerPath = RombadilLibraryFs.NormalizeFolderPath(folderPath);
-        s.Revision++;
+        s.PickerRevision++;
     }
 
     public bool TryStepPickerUp()
@@ -103,7 +104,7 @@ public class RombadilLibraryNavState(RombadilSettings settings)
 
         s.LastExitedPickerPath = s.PickerPath;
         s.PickerPath = RombadilLibraryFs.TryGetParent(s.PickerPath, null, out var parent) ? parent : null;
-        s.Revision++;
+        s.PickerRevision++;
         return true;
     }
 
@@ -140,6 +141,7 @@ public class RombadilLibraryNavState(RombadilSettings settings)
         public string? LastExitedLibraryPath;
         public string? LastExitedPickerPath;
         public bool HomeOnLibraryTab;
-        public int Revision;
+        public int LibraryRevision;
+        public int PickerRevision;
     }
 }
