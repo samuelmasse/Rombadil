@@ -95,7 +95,7 @@ internal class RombadilBenchWorkload(
         {
             expectedHash = digest;
 
-            if (Environment.GetEnvironmentVariable("BENCH_PRINT_HASHES") == "1")
+            if (ShouldPrintHashes())
                 Console.Error.WriteLine($"[HASH] Rombadil/{name} = {Convert.ToHexString(digest)[..16]} samples={sampleTotal}");
 
             return;
@@ -103,5 +103,14 @@ internal class RombadilBenchWorkload(
 
         if (!digest.AsSpan().SequenceEqual(expectedHash))
             throw new InvalidOperationException($"Non-deterministic output detected in benchmark '{name}'.");
+    }
+
+    private static bool ShouldPrintHashes()
+    {
+        var config = new ConfigBuilder()
+            .WithEnvPrefix("BENCH")
+            .Add<BenchHashConfig>()
+            .Build([]);
+        return config.ErrorMessage == null && config.Get<BenchHashConfig>().PrintHashes;
     }
 }

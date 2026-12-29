@@ -1,19 +1,20 @@
-var inputArgument = new Argument<FileInfo>("input") { Description = "Input source file" };
-var outputOption = new Option<FileInfo?>("--output", "-o") { Description = "Output binary file" };
-var configOption = new Option<FileInfo?>("--config", "-c") { Description = "Config file" };
+var rootCommand = new RootCommand("Rombadil Assembler (rombadilasm)");
+new ConfigBuilder()
+    .WithEnvPrefix("ROMBADIL_ASM")
+    .Add<AssemblerCliConfig>()
+    .BindCommand(rootCommand, resolved => Run(resolved.Get<AssemblerCliConfig>()));
 
-var rootCommand = new RootCommand("Rombadil Assembler (rombadilasm)")
-{
-    inputArgument,
-    outputOption,
-    configOption
-};
+return rootCommand.Parse(args).Invoke();
 
-rootCommand.SetAction(parseResult =>
+static int Run(AssemblerCliConfig config)
 {
-    var input = parseResult.GetValue(inputArgument)!;
-    var output = parseResult.GetValue(outputOption);
-    var config = parseResult.GetValue(configOption);
+    if (string.IsNullOrWhiteSpace(config.Input))
+    {
+        PrintError("input: ", "Input source file is required");
+        return 1;
+    }
+
+    var input = new FileInfo(config.Input);
 
     if (!input.Exists)
     {
@@ -23,27 +24,29 @@ rootCommand.SetAction(parseResult =>
 
     var segments = DefaultSegments();
 
-    if (config != null)
+    if (!string.IsNullOrWhiteSpace(config.Segments))
     {
-        if (!config.Exists)
+        var segmentsFile = new FileInfo(config.Segments);
+
+        if (!segmentsFile.Exists)
         {
-            PrintError($"{config.Name}: ", "Config not found");
+            PrintError($"{segmentsFile.Name}: ", "Segments file not found");
             return 1;
         }
 
         try
         {
-            segments = ParseSegments(File.ReadAllText(config.FullName));
+            segments = ParseSegments(File.ReadAllText(segmentsFile.FullName));
         }
         catch
         {
-            PrintError($"{config.Name}: ", "Failed to parse segments");
+            PrintError($"{segmentsFile.Name}: ", "Failed to parse segments");
             return 1;
         }
     }
 
-    string[] source = File.ReadAllLines(input.FullName);
-    byte[]? binary;
+    var source = File.ReadAllLines(input.FullName);
+    byte[] binary;
 
     try
     {
@@ -55,8 +58,9 @@ rootCommand.SetAction(parseResult =>
         return 1;
     }
 
-    string dir = Path.GetDirectoryName(input.FullName)!;
-    string file = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(input.FullName)}.bin");
+    var output = string.IsNullOrWhiteSpace(config.Output) ? null : new FileInfo(config.Output);
+    var dir = Path.GetDirectoryName(input.FullName)!;
+    var file = Path.Combine(dir, $"{Path.GetFileNameWithoutExtension(input.FullName)}.bin");
 
     if (output?.DirectoryName != null)
     {
@@ -67,9 +71,7 @@ rootCommand.SetAction(parseResult =>
     Directory.CreateDirectory(dir);
     File.WriteAllBytes(file, binary);
     return 0;
-});
-
-return await rootCommand.Parse(args).InvokeAsync();
+}
 
 static void PrintError(string context, string message)
 {
@@ -82,32 +84,42 @@ static void PrintError(string context, string message)
 
 static List<AssemblerSegment> ParseSegments(string tomlContent)
 {
-    var model = TomlSerializer.Deserialize<Dictionary<string, SegmentEntry>>(tomlContent)
-                ?? throw new InvalidDataException("Empty TOML");
+    if (!Toml.TryToModel<TomlTable>(tomlContent, out var root, out _) || root.Count == 0)
+        throw new InvalidDataException("Empty or invalid segments TOML.");
+
     var segments = new List<AssemblerSegment>();
 
-    foreach (var (name, entry) in model)
-        segments.Add(new AssemblerSegment(name, entry.MemoryStart, entry.FileSize));
+    foreach (var (name, rawEntry) in root)
+    {
+        if (rawEntry is not TomlTable table)
+            throw new InvalidDataException($"Segment '{name}' must be a TOML table.");
+
+        var memoryStart = ReadInt(table, "MemoryStart", name);
+        var fileSize = ReadInt(table, "FileSize", name);
+        segments.Add(new AssemblerSegment(name, memoryStart, fileSize));
+    }
 
     return segments;
 }
 
-static List<AssemblerSegment> DefaultSegments()
+static int ReadInt(TomlTable table, string key, string segmentName)
 {
-    return
-    [
-        new("Header", 0x0000, 0x0010),
-        new("Code", 0x8000, 0x7FFA),
-        new("Vectors", 0xFFFA, 0x0006),
-        new("Chars", 0x0000, 0x2000)
-    ];
+    if (!table.TryGetValue(key, out var raw))
+        throw new InvalidDataException($"Segment '{segmentName}' is missing '{key}'.");
+
+    if (raw is long i64 && i64 >= int.MinValue && i64 <= int.MaxValue)
+        return (int)i64;
+
+    if (raw is int i32)
+        return i32;
+
+    throw new InvalidDataException($"Segment '{segmentName}' key '{key}' must be an integer.");
 }
 
-namespace Rombadil
-{
-    record SegmentEntry
-    {
-        public int MemoryStart { get; set; }
-        public int FileSize { get; set; }
-    }
-}
+static List<AssemblerSegment> DefaultSegments() =>
+[
+    new("Header", 0x0000, 0x0010),
+    new("Code", 0x8000, 0x7FFA),
+    new("Vectors", 0xFFFA, 0x0006),
+    new("Chars", 0x0000, 0x2000),
+];

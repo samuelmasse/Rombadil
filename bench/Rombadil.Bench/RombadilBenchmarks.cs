@@ -120,7 +120,11 @@ public class RombadilBenchmarks : IBenchSuiteProvider
 
     private static string? ResolveRomDirectory()
     {
-        string? overrideDir = Environment.GetEnvironmentVariable("ROMBADIL_BENCH_ROMS");
+        var config = new ConfigBuilder()
+            .WithEnvPrefix("ROMBADIL_BENCH")
+            .Add<RombadilBenchConfig>()
+            .Build([]);
+        string? overrideDir = config.ErrorMessage == null ? config.Get<RombadilBenchConfig>().Roms : null;
 
         if (!string.IsNullOrWhiteSpace(overrideDir) && Directory.Exists(overrideDir))
             return overrideDir;
