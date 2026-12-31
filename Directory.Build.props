@@ -27,4 +27,6 @@
             Text="AlvorKit sibling clone not found at '$(AlvorKitRoot)'. Clone AlvorKit next to the Rombadil repository." />
     </Target>
 
+    <Import Project="$(AlvorKitRoot)build\AlvorKit.BuildPerf.props" Condition="Exists('$(AlvorKitRoot)build\AlvorKit.BuildPerf.props')" />
+
 </Project>
