@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" /></a>
 </p>
 
-Rombadil is a cycle-accurate Nintendo Entertainment System (NES) emulator implemented in C# / .NET 11 on [AlvorKit](https://github.com/samuelmasse/AlvorKit) and Vulkan 1.3 across Windows, macOS, and Linux.
+Rombadil is a cycle-accurate Nintendo Entertainment System (NES) emulator implemented in C# / .NET 11 on [AlvorKit](https://github.com/samuelmasse/AlvorKit) and Vulkan 1.3 across Windows, macOS, and Linux, alongside its 16-bit SNES companion [SuperRombadil](https://github.com/samuelmasse/SuperRombadil).
 
 It implements the 6502 CPU (official and undocumented opcodes), cycle-exact PPU (dot-level rendering, NMI/VBL edge timing, mid-scanline palette and scroll splits, NTSC/PAL 50 Hz timing), band-limited `Blip` + Hermite resampled APU audio, 20+ cartridge mappers including `MMC5`, `VRC6`, and `Sunsoft 5B` expansion audio, plus standalone `rombadilasm` (6502 assembler) and `rombadil6502` (CPU emulator) CLIs. Commercial NES benchmarks run at `720` to `2,053 frame/s` (`12x` to `34x` real-time) with `0 B/op` managed allocations per frame.
 
